@@ -45,19 +45,22 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 23 | 2026-10-19 | 1 | UC-A03 | `infra/` ganha `stack-backend` — Lambdas `api-publica`/`api-admin` (`lib/constructs/lambda-node.ts`, `lambda.Function` + asset do `esbuild` já existente, não `NodejsFunction`), Function URLs `NONE`, IAM de menor privilégio real (sem `dynamodb:Scan`; S3 restrito a `midia/casas/*`) | `bd483cf` |
 | 24 | 2026-10-20 | 1 | UC-A03 | `POST /api/admin/casas/{casaId}/fotos/upload` — primeira rota de UC-A03; `lib/s3.ts` nasce (`criarPresignedPostFoto`); `construirChaveFoto`/`TIPOS_FOTO_ACEITOS`/`LIMITE_FOTOS_POR_CASA` em `dominio/casas.ts`; `fotoUploadSchema` em `schemas/casa.ts`; `stack-backend` ganha o env `BUCKET` na `api-admin` | `44bc66d` |
 | 25 | 2026-10-20 | 1 | UC-A03 | Correção: `contentType` fora da allowlist (RN2, ex. SVG) agora responde `422 TIPO_NAO_SUPORTADO`, como o contrato técnico pede — a entrega 24 respondia `400 ENTRADA_INVALIDA`, porque a checagem estava dentro do `z.enum()` do zod em vez de ser regra de negócio no handler | `e0f3751` |
-| 26 | 2026-10-20 | 1 | UC-A03 | `POST /api/admin/casas/{casaId}/fotos` — registro com verificação real (RN13 magic number, RN14 dimensões via `image-size`); `domain/fotos.ts` nasce (pura, zero mock); `lib/s3.ts` ganha `obterMetadadosObjeto`/`lerInicioObjeto`/`apagarObjeto`; `lib/db.ts#registrarFoto` fecha a corrida do limite de 40 fotos com `size(fotos) < :limite` na própria condição da escrita (RN1); `registrarFotoSchema` em `schemas/casa.ts` | _pendente_ |
+| 26 | 2026-10-20 | 1 | UC-A03 | `POST /api/admin/casas/{casaId}/fotos` — registro com verificação real (RN13 magic number, RN14 dimensões via `image-size`); `domain/fotos.ts` nasce (pura, zero mock); `lib/s3.ts` ganha `obterMetadadosObjeto`/`lerInicioObjeto`/`apagarObjeto`; `lib/db.ts#registrarFoto` fecha a corrida do limite de 40 fotos com `size(fotos) < :limite` na própria condição da escrita (RN1); `registrarFotoSchema` em `schemas/casa.ts` | `7468f87` |
+| 27 | 2026-12-18 | 0 | — | **Primeiro `cdk deploy` de `dev` (conta `627010764306`, `sa-east-1`)** + dois bugs que só existiam no ambiente real: o bundle ESM das Lambdas quebrava ao iniciar (502 em tudo — dependências CommonJS do AWS SDK pedem `require`; banner `createRequire` em `esbuild.config.mjs`) e registrar foto de chave inexistente dava 502 (o S3 devolve 403, não 404, sem `s3:ListBucket`; `lib/s3.ts` trata 403 como objeto inexistente). `concorrenciaReservada` vira opcional por stage (conta nova tem limite de 10 execuções e a AWS proíbe reservar). `deploy`/`synth`/`diff` passam a fazer o build do backend antes | `95d1f75`, `de40405` |
+| 28 | 2026-12-18 | 1 | UC-A04 | `GET`/`PUT .../precos` e `POST .../precos/validar`; `lib/db.ts` ganha `obterPrecosArmazenados`/`salvarPrecos` (transação: preços + snapshot do histórico + `publicacaoPendente`)/`apagarHistoricoPrecos`; teto de sanidade de R$ 100.000,00 (`LIMITE_VALOR_CENTAVOS`); `precosEdicaoSchema`/`validarPrecosSchema`; contagens do schema de preços passam a aceitar 0 (para o `422` do UC, não um `400`). Também fecha a cobertura de `domain/fotos.ts`, que estava abaixo de 95% desde a entrega 26 | _pendente_ |
 
-**Estado em `main` agora:** `b6177b0` (merge do PR #17, `POST .../fotos/upload`).
-As entregas 25 e 26 estão em branches próprias, empilhadas (26 nasce de cima
-de 25), ainda não mergeadas. **Nenhum `cdk deploy` foi executado ainda** — só
-`cdk synth`/`cdk diff` (somente leitura) contra a conta real
-`627010764306`; esta entrega não toca `infra/`.
+**Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
+As entregas 27 e 28 estão em branches próprias, empilhadas (28 nasce de cima
+de 27), ainda não mergeadas. **As quatro stacks de `dev` estão no ar** desde a
+entrega 27 (`prod` nunca foi deployado). Quem fez o primeiro login na Hosted UI
+e testou as rotas de admin contra a API real foi o proprietário, com o usuário
+admin criado fora do código (decisão 50).
 
 ---
 
 ## O que existe hoje, por pacote
 
-### `packages/shared/` — 227 testes, 100% de cobertura em `dominio/`
+### `packages/shared/` — 228 testes, 100% de cobertura em `dominio/`
 
 | Módulo | Conteúdo |
 |---|---|
@@ -72,27 +75,29 @@ de 25), ainda não mergeadas. **Nenhum `cdk deploy` foi executado ainda** — s�
 **Ainda não construído:** telefone (E.164) e mascaramento de e-mail — propositalmente
 adiado para a Fase 2, quando UC-A13/UC-P04/UC-P05 precisarem deles de verdade.
 
-### `backend/` — 111 testes de unidade + 41 de integração (DynamoDB Local)
+### `backend/` — 141 testes de unidade + 53 de integração (DynamoDB Local)
 
 | Módulo | Conteúdo |
 |---|---|
 | `handlers/api-publica.ts` | `GET /api/saude`, `GET /api/casas/{id}/disponibilidade`, `POST /api/cotacao`, `GET /api/config-publica` |
-| `handlers/api-admin.ts` | CRUD completo de casas (UC-A02): `POST`/`PUT`/`GET`/`DELETE /api/admin/casas{,/{casaId}}`, `POST .../{casaId}/status`; `POST .../{casaId}/fotos/upload` e `POST .../{casaId}/fotos` (UC-A03, presigned POST + registro) — `exigirAdmin` é chamado antes de qualquer roteamento (RN8) |
+| `handlers/api-admin.ts` | CRUD completo de casas (UC-A02): `POST`/`PUT`/`GET`/`DELETE /api/admin/casas{,/{casaId}}`, `POST .../{casaId}/status`; `POST .../{casaId}/fotos/upload` e `POST .../{casaId}/fotos` (UC-A03, presigned POST + registro); `GET`/`PUT .../{casaId}/precos` e `POST .../{casaId}/precos/validar` (UC-A04) — `exigirAdmin` é chamado antes de qualquer roteamento (RN8) |
 | `domain/casas.ts`, `domain/precos.ts`, `domain/datas.ts` | Reexportam de `@recanto/shared` — nunca duplicam lógica |
 | `domain/fotos.ts` | **Não** é reexport (UC-A03 é só do backend): `detectarTipoPorMagicNumber` (RN13) e `extrairDimensoes` (RN14, via `image-size`) — puras, testadas com buffers reais, zero mock |
-| `lib/db.ts` | Cliente DynamoDB (singleton de módulo), builders de chave, `obterStatusCasa`, `obterCasa`/`listarCasas`/`atualizarCasa`/`alterarStatusCasa`/`excluirCasa`/`existeOcupacaoFutura` (UC-A02, valida forma com `casaArmazenadaSchema`), `obterConfigPrecos` (valida forma com `configPrecosSchema`), `obterConfigGeral` (item completo, com padrão por campo), `consultarOcupacoes` (paginada), `criarCasa` (`TransactWriteItems` com unicidade de slug, RN3), `registrarFoto` (UC-A03: `size(fotos) < :limite` na condição da escrita fecha a corrida do limite de 40, RN1) |
+| `lib/db.ts` | Cliente DynamoDB (singleton de módulo), builders de chave, `obterStatusCasa`, `obterCasa`/`listarCasas`/`atualizarCasa`/`alterarStatusCasa`/`excluirCasa`/`existeOcupacaoFutura` (UC-A02, valida forma com `casaArmazenadaSchema`), `obterConfigPrecos` (valida forma com `configPrecosSchema`), `obterConfigGeral` (item completo, com padrão por campo), `consultarOcupacoes` (paginada), `criarCasa` (`TransactWriteItems` com unicidade de slug, RN3), `registrarFoto` (UC-A03: `size(fotos) < :limite` na condição da escrita fecha a corrida do limite de 40, RN1), `obterPrecosArmazenados`/`salvarPrecos`/`apagarHistoricoPrecos` (UC-A04: transação preços + histórico + `publicacaoPendente`, versão otimista, histórico podado em 5) |
 | `lib/s3.ts` | Cliente S3 (singleton de módulo): `criarPresignedPostFoto`, `obterMetadadosObjeto` (`HeadObject`), `lerInicioObjeto` (`GetObject` com `Range`, 64 KiB), `apagarObjeto` (UC-A03) — coberto só por teste de integração, mesma convenção de `lib/db.ts` |
 | `lib/config.ts`, `lib/http.ts` | Leitura de ambiente (`STAGE`/`VERSAO`), envelope de resposta/erro do contrato, `decodificarCorpo` (compartilhado por toda rota que recebe JSON) |
 | `lib/auth.ts` (`exigirAdmin`, `criarVerificadorAdmin`) + `lib/erros.ts` (`ErroHttp`) | Verificação do JWT do Cognito (UC-A01) — `aws-jwt-verify`. Consumida por `handlers/api-admin.ts` |
-| `test/integracao/` | `disponibilidade.test.ts`, `cotacao.test.ts`, `config-publica.test.ts`, `admin-casas.test.ts`, `admin-fotos.test.ts` — DynamoDB Local via Docker Compose, cada arquivo com seu próprio nome de tabela (`TABELA`) para rodar em paralelo sem colidir |
+| `test/integracao/` | `disponibilidade.test.ts`, `cotacao.test.ts`, `config-publica.test.ts`, `admin-casas.test.ts`, `admin-fotos.test.ts`, `admin-precos.test.ts` — DynamoDB Local via Docker Compose, cada arquivo com seu próprio nome de tabela (`TABELA`) para rodar em paralelo sem colidir |
 
 **Ainda não construído:** `lib/ses.ts`, `lib/ssm.ts`, `lib/ical.ts`,
 `lib/log.ts`; as rotas `GET /api/casas`, `GET /api/casas/{slug}`; as outras
-três rotas de UC-A03 (ordem, edição, exclusão de foto); `cron-diario.ts`,
-`cron-ical.ts`, `publicar-conteudo.ts`; `templates/`. UC-A02 (CRUD de casas)
-está completo.
+três rotas de UC-A03 (ordem, edição, exclusão de foto) e a limpeza das fotos
+no S3 quando uma casa é excluída (hoje ficam órfãs); de UC-A04, o histórico
+(listar/restaurar), "Reajustar em %" e "Copiar de outra casa"; UC-A05
+(bloqueios); `cron-diario.ts`, `cron-ical.ts`, `publicar-conteudo.ts`;
+`templates/`. UC-A02 (CRUD de casas) está completo.
 
-### `infra/` — 48 testes (`aws-cdk-lib/assertions`), nada deployado ainda
+### `infra/` — 48 testes (`aws-cdk-lib/assertions`), `dev` deployado
 
 | Stack | Conteúdo |
 |---|---|
@@ -110,9 +115,8 @@ distribuição CloudFront ainda não existe para dar um domínio real.
 `stack-backend` (não existe handler escrito para nenhum ainda, nem
 EventBridge Scheduler); o resto de `stack-frontend` (CloudFront, ACM,
 Route 53, CloudFront Function, OAC — depende da pendência de domínio, 8.1);
-`stack-observabilidade` (alarmes, Budgets, SNS); nenhum `cdk deploy` foi
-executado — só `synth`/`diff` (somente leitura, já confirmados contra a
-conta real `627010764306` para as quatro stacks).
+`stack-observabilidade` (alarmes, Budgets, SNS). `dev` está deployado
+(entrega 27); `prod` não — e o `siteUrl` de `prod` ainda é um placeholder.
 
 ### `site/`
 
@@ -487,6 +491,51 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     `atualizadoPor`). `registrarFoto` grava `atualizadoPor` no **item da
     casa**, mesmo padrão de `alterarStatusCasa`; quem registrou cada foto
     individualmente não é rastreado hoje.
+50. **O usuário admin de `dev` nasce por fora do código** (`aws cognito-idp
+    admin-create-user` + `admin-add-user-to-group`), coerente com
+    `selfSignUpEnabled: false` (UC-A01, RN2). O App Client só aceita
+    Authorization Code + PKCE, sem `USER_PASSWORD_AUTH`; para testar a API
+    com um token real sem alterar a infra, o login foi feito na Hosted UI com
+    um receptor temporário em `localhost:4321/admin/callback` (a callback já
+    registrada). O token nunca passou pelo chat.
+51. **`concorrenciaReservada` é opcional por stage** e está desligada em `dev`
+    e `prod`. A conta tem limite total de 10 execuções e a AWS exige 10 não
+    reservadas, então reservar falha o deploy. O limite da conta já é o teto de
+    custo; o `custo.test.ts` passou a verificar "o que a config declara", não
+    números fixos.
+52. **`createRequire` no banner do esbuild.** O AWS SDK traz dependências
+    CommonJS; num bundle ESM `require` não existe e a Lambda morre na
+    inicialização. Só aparece no bundle real.
+53. **`HeadObject` de chave inexistente: 403 vale como "não existe".** Sem
+    `s3:ListBucket` o S3 responde 403 em vez de 404. A alternativa
+    (conceder `ListBucket`) não foi adotada: não há certeza de que a condição
+    `s3:prefix` se aplique a `HeadObject`, e sem ela a Lambda poderia listar o
+    bucket inteiro. O custo: um 403 genuíno de IAM também vira "arquivo não
+    enviado" — vale reavaliar quando existir `lib/log.ts`.
+54. **Contagens do schema de preços aceitam 0** (`minNoites`,
+    `minNoitesPadrao`, `maxNoites`, `hospedesInclusos`, `capacidadeMaxima`).
+    "Pelo menos 1" é de `validarConfigPrecos`, que responde `422
+    CONFIGURACAO_INVALIDA` com a mensagem do UC (E3, E4); o `.positive()` do zod
+    dava um `400` genérico. Mesma separação forma/regra da correção da entrega 25.
+55. **Teto de sanidade de R$ 100.000,00** (`LIMITE_VALOR_CENTAVOS`) em todo
+    valor em dinheiro da configuração, dentro de `validarConfigPrecos` (erro, não
+    aviso). Acima do teto o erro é `VALOR_INVALIDO`, não "diária base obrigatória".
+56. **Persistência de preços (`salvarPrecos`).** `versao`/`atualizadoEm`/
+    `atualizadoPor` vivem no próprio item `PRECOS` (o schema de leitura as
+    descarta, então a cotação pública não as vê); item sem `versao` conta como
+    `0`. Uma transação grava os preços (condição de versão), o snapshot anterior
+    e `publicacaoPendente` na casa — **sem** incrementar a `versao` da casa, para
+    não gerar falso `CONFLITO_VERSAO` em quem edita a casa noutra aba. O snapshot
+    usa `SK = PRECOS#V#<versao com 6 dígitos>` e não `PRECOS#V#<ISO>` como o UC
+    sugere: é monotônico, nunca colide e ordena como número. Não se grava
+    snapshot quando o anterior é o padrão zerado (`versao 0`). A poda para 5 é
+    "melhor esforço" depois da transação (a próxima escrita poda de novo).
+57. **`POST .../precos/validar` responde 200 também para estadia inválida**
+    (`erroCotacao`), porque a validação da configuração deu certo; só calcula
+    cotação se a configuração não tem erro. `GET .../precos` calcula `valido`/
+    `avisos` na leitura — nunca guardados, para não envelhecerem.
+    `reservasFuturasAfetadas` é `0` fixo até existir reserva (mesmo critério de
+    `reservasAtivas`).
 
 ---
 
@@ -494,10 +543,18 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
 
 Nada bloqueando — apenas decisões que valem uma segunda cabeça antes de continuar:
 
-- **Executar o primeiro `cdk deploy` de verdade.** Até agora só `synth`/`diff`
-  (somente leitura) rodaram contra a conta real `627010764306`. Criar o User
-  Pool e a tabela de `dev` é a próxima ação que efetivamente toca a nuvem —
-  pedir confirmação explícita antes, por ser a primeira vez neste projeto.
+- **Pedir aumento da cota "Concurrent executions" do Lambda** (Service
+  Quotas, `sa-east-1`). A conta nasceu com limite 10, o que impede qualquer
+  reserva de concorrência (decisão 51). Não bloqueia nada hoje; quando subir,
+  preencher `concorrenciaReservada` em `config/dev.ts`/`config/prod.ts`.
+- **Excluir uma casa deixa as fotos órfãs no S3** (visto no teste manual de
+  `dev`). Entra junto com a rota de excluir foto de UC-A03.
+- **Teste de fumaça do bundle.** Os dois bugs da entrega 27 só apareciam no
+  ambiente real — os testes rodam o TypeScript, não o `dist/`. Vale um teste
+  que importe `backend/dist/handlers/*.mjs`.
+- **`capacidadeMaxima`/`hospedesInclusos` existem na casa e nos preços**, e
+  nada garante que sejam iguais (a cotação usa os dos preços). O UC-A04 não
+  diz qual vence; hoje o admin pode divergir os dois sem aviso.
 - **Débito de documentação aberto pela correção do UC-P01** (ver "resolvida
   nesta entrega" abaixo): `UC-A14`, [09 — Publicação de conteúdo](../03-tecnico/09-publicacao-de-conteudo.md)
   e [11 — Frontend](../03-tecnico/11-frontend.md) ainda descrevem o site como
@@ -506,13 +563,16 @@ Nada bloqueando — apenas decisões que valem uma segunda cabeça antes de cont
   frontend parte de um desenho que já não é o decidido.
 - **UC-A02 (CRUD de casas) está completo.** Criação, edição, ativação,
   leitura e exclusão prontas (entregas 17-21).
+- **UC-A04 (preços): as três rotas do contrato estão prontas** (entrega 28).
+  Faltam o histórico (listar/restaurar — o snapshot já é gravado), o reajuste
+  em % e a cópia entre casas, que o UC descreve na tela mas sem rota no
+  contrato técnico.
 - **UC-A03 (fotos): upload e registro prontos** (`POST .../fotos/upload`,
   entrega 24; `POST .../fotos`, entrega 26), sobre a infra das entregas
   22-23. Faltam as outras três: `PUT .../fotos/ordem`, `PUT
   .../fotos/{fotoId}` (edição de legenda/texto alternativo/principal — sem
   upload novo), `DELETE .../fotos/{fotoId}` (apaga do item e do S3, via
-  `lib/s3.ts#apagarObjeto`, já existente). Nenhum `cdk deploy` foi feito — as
-  quatro stacks existem só em `synth`/`diff`.
+  `lib/s3.ts#apagarObjeto`, já existente).
 
 ### Resolvidas nesta entrega
 
