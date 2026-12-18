@@ -13,6 +13,7 @@ import {
   HeadObjectCommand,
   NotFound,
   S3Client,
+  S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 
@@ -113,6 +114,12 @@ export async function obterMetadadosObjeto(chave: string): Promise<MetadadosObje
     return { bytes: resposta.ContentLength ?? 0, contentType: resposta.ContentType };
   } catch (erro) {
     if (erro instanceof NotFound) return undefined;
+    // Sem `s3:ListBucket`, o S3 responde 403 (e não 404) para uma chave que não
+    // existe, de propósito, para não revelar quais chaves existem. Nossa IAM
+    // concede só Get/Put/Delete em `midia/casas/*` (privilégio mínimo, RN11) —
+    // então "chave inexistente" chega aqui como 403. Tratamos como inexistente
+    // em vez de ampliar a IAM; só aparece contra o S3 real, nunca nos testes.
+    if (erro instanceof S3ServiceException && erro.$metadata.httpStatusCode === 403) return undefined;
     throw erro;
   }
 }
