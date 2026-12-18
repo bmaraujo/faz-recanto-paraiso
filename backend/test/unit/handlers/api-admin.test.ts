@@ -1,9 +1,10 @@
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
-import type { Casa, ConfigPrecos, Foto, StatusCasa } from "@recanto/shared";
+import type { Casa, ConfigPrecos, Foto, PeriodoPreco, StatusCasa } from "@recanto/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Identidade } from "../../../src/lib/auth";
 import { ErroHttp } from "../../../src/lib/erros";
+import type { PrecosArmazenados } from "../../../src/lib/db";
 import type { MetadadosObjeto } from "../../../src/lib/s3";
 import { criarEvento } from "../../evento-teste";
 import { construirJpeg, construirPng, construirWebp } from "../../fixtures-imagem";
@@ -15,6 +16,11 @@ const {
   obterCasa,
   atualizarCasa,
   obterConfigPrecos,
+  obterPrecosArmazenados,
+  salvarPrecos,
+  obterConfigGeral,
+  apagarHistoricoPrecos,
+  erroConflitoVersaoPrecos,
   alterarStatusCasa,
   listarCasas,
   excluirCasa,
@@ -31,6 +37,20 @@ const {
   obterCasa: vi.fn<(casaId: string) => Promise<Casa | undefined>>(),
   atualizarCasa: vi.fn<(casa: Casa, versaoAnterior: number, slugAnterior: string) => Promise<void>>(),
   obterConfigPrecos: vi.fn<(casaId: string) => Promise<ConfigPrecos | undefined>>(),
+  obterPrecosArmazenados: vi.fn<(casaId: string) => Promise<PrecosArmazenados | undefined>>(),
+  salvarPrecos:
+    vi.fn<
+      (
+        casaId: string,
+        config: ConfigPrecos,
+        anterior: PrecosArmazenados,
+        atualizadoPor: string,
+        agora: string,
+      ) => Promise<number>
+    >(),
+  obterConfigGeral: vi.fn<() => Promise<{ antecedenciaMinimaDias: number; janelaReservaMeses: number }>>(),
+  apagarHistoricoPrecos: vi.fn<(casaId: string) => Promise<void>>(),
+  erroConflitoVersaoPrecos: vi.fn<() => Error>(),
   alterarStatusCasa:
     vi.fn<(casaId: string, status: StatusCasa, atualizadoPor: string, agora: string) => Promise<void>>(),
   listarCasas: vi.fn<() => Promise<Casa[]>>(),
@@ -59,6 +79,11 @@ vi.mock("../../../src/lib/db", () => ({
   obterCasa,
   atualizarCasa,
   obterConfigPrecos,
+  obterPrecosArmazenados,
+  salvarPrecos,
+  obterConfigGeral,
+  apagarHistoricoPrecos,
+  erroConflitoVersaoPrecos,
   alterarStatusCasa,
   excluirCasa,
   existeOcupacaoFutura,
@@ -145,6 +170,13 @@ const PRECOS_VALIDOS: ConfigPrecos = {
   valorHospedeExtraPorNoiteCentavos: 5_000,
 };
 
+const PRECOS_ARMAZENADOS: PrecosArmazenados = {
+  config: PRECOS_VALIDOS,
+  versao: 7,
+  atualizadoEm: "2026-10-11T18:04:00-03:00",
+  atualizadoPor: "01HQOUTROADMIN",
+};
+
 const CASA_COMPLETA_PARA_ATIVAR: Casa = {
   ...CASA_EXISTENTE,
   fotos: [
@@ -212,6 +244,11 @@ beforeEach(() => {
   obterCasa.mockReset();
   atualizarCasa.mockReset();
   obterConfigPrecos.mockReset();
+  obterPrecosArmazenados.mockReset();
+  salvarPrecos.mockReset();
+  obterConfigGeral.mockReset();
+  apagarHistoricoPrecos.mockReset();
+  erroConflitoVersaoPrecos.mockReset();
   alterarStatusCasa.mockReset();
   listarCasas.mockReset();
   excluirCasa.mockReset();
@@ -226,6 +263,13 @@ beforeEach(() => {
   obterCasa.mockResolvedValue(CASA_EXISTENTE);
   atualizarCasa.mockResolvedValue(undefined);
   obterConfigPrecos.mockResolvedValue(PRECOS_VALIDOS);
+  obterPrecosArmazenados.mockResolvedValue(PRECOS_ARMAZENADOS);
+  salvarPrecos.mockResolvedValue(PRECOS_ARMAZENADOS.versao + 1);
+  obterConfigGeral.mockResolvedValue({ antecedenciaMinimaDias: 0, janelaReservaMeses: 36 });
+  apagarHistoricoPrecos.mockResolvedValue(undefined);
+  erroConflitoVersaoPrecos.mockImplementation(
+    () => new ErroHttp(409, "CONFLITO_VERSAO", "Os preços foram alterados em outra aba."),
+  );
   alterarStatusCasa.mockResolvedValue(undefined);
   listarCasas.mockResolvedValue([]);
   excluirCasa.mockResolvedValue(undefined);
@@ -604,6 +648,7 @@ describe("DELETE /api/admin/casas/{casaId} (UC-A02, RN14)", () => {
     expect(resposta.statusCode).toBe(200);
     expect(existeOcupacaoFutura).toHaveBeenCalledWith(CASA_ID, expect.any(String));
     expect(excluirCasa).toHaveBeenCalledWith(CASA_EXISTENTE);
+    expect(apagarHistoricoPrecos).toHaveBeenCalledWith(CASA_ID);
     expect(JSON.parse(resposta.body as string)).toEqual({ casaId: CASA_ID });
   });
 
@@ -625,6 +670,7 @@ describe("DELETE /api/admin/casas/{casaId} (UC-A02, RN14)", () => {
     expect(resposta.statusCode).toBe(404);
     expect(existeOcupacaoFutura).not.toHaveBeenCalled();
     expect(excluirCasa).not.toHaveBeenCalled();
+    expect(apagarHistoricoPrecos).not.toHaveBeenCalled();
   });
 });
 
@@ -887,5 +933,325 @@ describe("POST /api/admin/casas/{casaId}/fotos (UC-A03, registro)", () => {
 
     expect(resposta.statusCode).toBe(409);
     expect(JSON.parse(resposta.body as string)).toMatchObject({ erro: "CONFLITO_VERSAO" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// UC-A04 — preços. `validarConfigPrecos`/`calcularCotacao` NÃO são mockados: o
+// que importa aqui é o handler aplicar as regras reais, não só chamar a função.
+// ---------------------------------------------------------------------------
+
+function eventoPrecos(
+  metodo: "GET" | "PUT" | "POST",
+  casaId: string,
+  corpo?: unknown,
+  sufixo = "",
+): APIGatewayProxyEventV2 {
+  return criarEvento(metodo, `/api/admin/casas/${casaId}/precos${sufixo}`, {
+    headers: { authorization: "Bearer token-de-teste" },
+    ...(corpo === undefined ? {} : { body: typeof corpo === "string" ? corpo : JSON.stringify(corpo) }),
+  });
+}
+
+function periodoDeTeste(sobrescritas: Partial<PeriodoPreco> = {}): PeriodoPreco {
+  return {
+    id: "reveillon-2027",
+    nome: "Réveillon",
+    inicio: "2027-12-29",
+    fim: "2028-01-02",
+    diariaCentavos: 120_000,
+    minNoites: 4,
+    ...sobrescritas,
+  };
+}
+
+/** Corpo do `PUT`: a configuração válida na `versao` que o banco tem. */
+function corpoPut(sobrescritas: Partial<ConfigPrecos> & { versao?: number } = {}) {
+  return { ...PRECOS_VALIDOS, versao: PRECOS_ARMAZENADOS.versao, ...sobrescritas };
+}
+
+/** Linha de tabela de `it.each`: nome, o que mudar na configuração, código esperado. */
+type CasoDePrecos = [string, Partial<ConfigPrecos>, string];
+
+function codigosDe(corpo: { erros?: Array<{ codigo: string }>; avisos?: Array<{ codigo: string }> }, lista: "erros" | "avisos") {
+  return (corpo[lista] ?? []).map((problema) => problema.codigo);
+}
+
+describe("GET /api/admin/casas/{casaId}/precos (UC-A04)", () => {
+  it("devolve a configuração com versao, valido e avisos", async () => {
+    const resposta = await handler(eventoPrecos("GET", CASA_ID));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({
+      diariaBaseCentavos: 50_000,
+      versao: 7,
+      valido: true,
+      avisos: [],
+      atualizadoEm: "2026-10-11T18:04:00-03:00",
+      atualizadoPor: "01HQOUTROADMIN",
+    });
+  });
+
+  it("casa recém-criada (padrão zerado, versao 0) volta valido: false", async () => {
+    obterPrecosArmazenados.mockResolvedValue({
+      config: { ...PRECOS_VALIDOS, diariaBaseCentavos: 0 },
+      versao: 0,
+      atualizadoEm: undefined,
+      atualizadoPor: undefined,
+    });
+
+    const corpo = JSON.parse((await handler(eventoPrecos("GET", CASA_ID))).body as string);
+
+    expect(corpo).toMatchObject({ versao: 0, valido: false });
+  });
+
+  it("responde 404 quando a casa não existe", async () => {
+    obterPrecosArmazenados.mockResolvedValue(undefined);
+
+    const resposta = await handler(eventoPrecos("GET", CASA_ID));
+
+    expect(resposta.statusCode).toBe(404);
+  });
+});
+
+describe("PUT /api/admin/casas/{casaId}/precos (UC-A04)", () => {
+  it("1. salva configuração válida: 200, versão nova, publicacaoPendente", async () => {
+    const resposta = await handler(eventoPrecos("PUT", CASA_ID, corpoPut()));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(salvarPrecos).toHaveBeenCalledWith(
+      CASA_ID,
+      PRECOS_VALIDOS, // sem o campo `versao`, que é do controle otimista, não da configuração
+      PRECOS_ARMAZENADOS,
+      ADMIN.sub,
+      expect.any(String),
+    );
+    expect(JSON.parse(resposta.body as string)).toMatchObject({
+      precos: { diariaBaseCentavos: 50_000, versao: 8, atualizadoPor: ADMIN.sub },
+      avisos: [],
+      reservasFuturasAfetadas: 0,
+      publicacaoPendente: true,
+    });
+  });
+
+  it("21. versao antiga → 409 CONFLITO_VERSAO, sem salvar", async () => {
+    const resposta = await handler(eventoPrecos("PUT", CASA_ID, corpoPut({ versao: 6 })));
+
+    expect(resposta.statusCode).toBe(409);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({ erro: "CONFLITO_VERSAO" });
+    expect(salvarPrecos).not.toHaveBeenCalled();
+  });
+
+  it("propaga o 409 quando outra aba salva entre a leitura e a escrita", async () => {
+    salvarPrecos.mockRejectedValue(new ErroHttp(409, "CONFLITO_VERSAO", "outra aba"));
+
+    const resposta = await handler(eventoPrecos("PUT", CASA_ID, corpoPut()));
+
+    expect(resposta.statusCode).toBe(409);
+  });
+
+  it.each([
+    ["5. diária base zero", { diariaBaseCentavos: 0 }, "DIARIA_BASE_OBRIGATORIA"],
+    [
+      "6. diária base de R$ 200.000,00 (teto de sanidade)",
+      { diariaBaseCentavos: 20_000_000 },
+      "VALOR_INVALIDO",
+    ],
+    [
+      "7. temporada com fim antes do início",
+      { temporadas: [periodoDeTeste({ inicio: "2027-07-31", fim: "2027-07-01" })] },
+      "PERIODO_INVERTIDO",
+    ],
+    [
+      "8. minNoites 0 em temporada",
+      { temporadas: [periodoDeTeste({ minNoites: 0 })] },
+      "PERIODO_MIN_NOITES_INVALIDO",
+    ],
+    ["9. hospedesInclusos acima da capacidade", { hospedesInclusos: 10 }, "HOSPEDES_INCLUSOS_INVALIDO"],
+    ["10. maxNoites 90", { maxNoites: 90 }, "MAX_NOITES_INVALIDO"],
+    ["minNoitesPadrao 0", { minNoitesPadrao: 0 }, "MIN_NOITES_PADRAO_INVALIDO"],
+    ["hospedesInclusos 0", { hospedesInclusos: 0 }, "HOSPEDES_INCLUSOS_INVALIDO"],
+    [
+      "E9. id de período duplicado",
+      {
+        feriados: [periodoDeTeste(), periodoDeTeste({ inicio: "2028-03-01", fim: "2028-03-02" })],
+      },
+      "PERIODO_ID_DUPLICADO",
+    ],
+  ] satisfies CasoDePrecos[])("%s → 422 CONFIGURACAO_INVALIDA, sem salvar", async (_nome, mudanca, codigo) => {
+    const resposta = await handler(eventoPrecos("PUT", CASA_ID, corpoPut(mudanca)));
+
+    expect(resposta.statusCode).toBe(422);
+    const corpo = JSON.parse(resposta.body as string);
+    expect(corpo.erro).toBe("CONFIGURACAO_INVALIDA");
+    expect(corpo.detalhes.erros.map((e: { codigo: string }) => e.codigo)).toContain(codigo);
+    expect(salvarPrecos).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "11. dois feriados sobrepostos",
+      {
+        feriados: [
+          periodoDeTeste(),
+          periodoDeTeste({ id: "ano-novo-2028", nome: "Ano Novo", inicio: "2028-01-01", fim: "2028-01-03" }),
+        ],
+      },
+      "PERIODOS_SOBREPOSTOS",
+    ],
+    [
+      "12. diária de temporada 15× a base",
+      { temporadas: [periodoDeTeste({ diariaCentavos: 750_000 })] },
+      "DIARIA_MUITO_ALTA",
+    ],
+    [
+      "13. temporada inteiramente no passado",
+      { temporadas: [periodoDeTeste({ inicio: "2024-07-01", fim: "2024-07-31" })] },
+      "PERIODO_NO_PASSADO",
+    ],
+  ] satisfies CasoDePrecos[])("%s → 200 + aviso, e salva mesmo assim", async (_nome, mudanca, codigo) => {
+    const resposta = await handler(eventoPrecos("PUT", CASA_ID, corpoPut(mudanca)));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(codigosDe(JSON.parse(resposta.body as string), "avisos")).toContain(codigo);
+    expect(salvarPrecos).toHaveBeenCalledTimes(1);
+  });
+
+  it("recusa diária fracionária como 400 (dinheiro nunca entra como float)", async () => {
+    const resposta = await handler(eventoPrecos("PUT", CASA_ID, corpoPut({ diariaBaseCentavos: 500.5 })));
+
+    expect(resposta.statusCode).toBe(400);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({
+      erro: "ENTRADA_INVALIDA",
+      detalhes: { campos: ["diariaBaseCentavos"] },
+    });
+    expect(salvarPrecos).not.toHaveBeenCalled();
+  });
+
+  it("recusa corpo sem versao como 400", async () => {
+    const { versao: _versao, ...semVersao } = corpoPut();
+
+    const resposta = await handler(eventoPrecos("PUT", CASA_ID, semVersao));
+
+    expect(resposta.statusCode).toBe(400);
+  });
+
+  it("responde 404 quando a casa não existe", async () => {
+    obterPrecosArmazenados.mockResolvedValue(undefined);
+
+    const resposta = await handler(eventoPrecos("PUT", CASA_ID, corpoPut()));
+
+    expect(resposta.statusCode).toBe(404);
+    expect(salvarPrecos).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/admin/casas/{casaId}/precos/validar (UC-A04, simulador)", () => {
+  // Sex 05/03/2027 a seg 08/03: sex e sáb (fim de semana, R$ 650) + dom (base, R$ 500).
+  const SIMULACAO = { checkin: "2027-03-05", checkout: "2027-03-08", hospedes: 6 };
+
+  it("14. simula com a configuração enviada, sem salvar", async () => {
+    const resposta = await handler(
+      eventoPrecos("POST", CASA_ID, { ...PRECOS_VALIDOS, simulacao: SIMULACAO }, "/validar"),
+    );
+
+    expect(resposta.statusCode).toBe(200);
+    const corpo = JSON.parse(resposta.body as string);
+    expect(corpo).toMatchObject({ valido: true, erros: [], erroCotacao: null });
+    // 650 + 650 + 500 de diárias + R$ 250 de limpeza.
+    expect(corpo.cotacao).toMatchObject({ noites: 3, totalCentavos: 205_000 });
+    expect(salvarPrecos).not.toHaveBeenCalled();
+  });
+
+  it("o simulador usa a configuração NÃO salva, não a do banco", async () => {
+    const resposta = await handler(
+      eventoPrecos(
+        "POST",
+        CASA_ID,
+        { ...PRECOS_VALIDOS, diariaFimDeSemanaCentavos: 100_000, simulacao: SIMULACAO },
+        "/validar",
+      ),
+    );
+
+    // 1000 + 1000 + 500 + 250 de limpeza — o banco tem fim de semana a R$ 650.
+    expect(JSON.parse(resposta.body as string).cotacao.totalCentavos).toBe(275_000);
+  });
+
+  it("sem simulacao devolve só erros e avisos, com cotacao null", async () => {
+    const corpo = JSON.parse(
+      (await handler(eventoPrecos("POST", CASA_ID, PRECOS_VALIDOS, "/validar"))).body as string,
+    );
+
+    expect(corpo).toMatchObject({ valido: true, cotacao: null, erroCotacao: null });
+  });
+
+  it("configuração com erro: valido false, erros listados e nenhuma cotação", async () => {
+    const resposta = await handler(
+      eventoPrecos(
+        "POST",
+        CASA_ID,
+        { ...PRECOS_VALIDOS, diariaBaseCentavos: 0, simulacao: SIMULACAO },
+        "/validar",
+      ),
+    );
+
+    const corpo = JSON.parse(resposta.body as string);
+    expect(resposta.statusCode).toBe(200);
+    expect(corpo).toMatchObject({ valido: false, cotacao: null });
+    expect(codigosDe(corpo, "erros")).toContain("DIARIA_BASE_OBRIGATORIA");
+  });
+
+  it("estadia inválida para a casa volta como erroCotacao, não como 4xx", async () => {
+    const resposta = await handler(
+      eventoPrecos(
+        "POST",
+        CASA_ID,
+        { ...PRECOS_VALIDOS, simulacao: { ...SIMULACAO, hospedes: 20 } },
+        "/validar",
+      ),
+    );
+
+    expect(resposta.statusCode).toBe(200);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({
+      valido: true,
+      cotacao: null,
+      erroCotacao: { erro: "CAPACIDADE_EXCEDIDA" },
+    });
+  });
+
+  it("devolve os avisos junto da cotação", async () => {
+    const corpo = JSON.parse(
+      (
+        await handler(
+          eventoPrecos(
+            "POST",
+            CASA_ID,
+            {
+              ...PRECOS_VALIDOS,
+              temporadas: [periodoDeTeste({ diariaCentavos: 750_000 })],
+              simulacao: SIMULACAO,
+            },
+            "/validar",
+          ),
+        )
+      ).body as string,
+    );
+
+    expect(codigosDe(corpo, "avisos")).toContain("DIARIA_MUITO_ALTA");
+    expect(corpo.cotacao).not.toBeNull();
+  });
+
+  it("responde 404 quando a casa não existe", async () => {
+    obterCasa.mockResolvedValue(undefined);
+
+    const resposta = await handler(eventoPrecos("POST", CASA_ID, PRECOS_VALIDOS, "/validar"));
+
+    expect(resposta.statusCode).toBe(404);
+  });
+
+  it("recusa corpo inválido como 400", async () => {
+    const resposta = await handler(eventoPrecos("POST", CASA_ID, { diariaBaseCentavos: "500" }, "/validar"));
+
+    expect(resposta.statusCode).toBe(400);
   });
 });

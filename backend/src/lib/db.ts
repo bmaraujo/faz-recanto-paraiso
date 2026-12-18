@@ -16,12 +16,14 @@ import {
   TransactionCanceledException,
 } from "@aws-sdk/client-dynamodb";
 import {
+  DeleteCommand,
   DynamoDBDocumentClient,
   GetCommand,
   PutCommand,
   QueryCommand,
   TransactWriteCommand,
   UpdateCommand,
+  type TransactWriteCommandInput,
 } from "@aws-sdk/lib-dynamodb";
 
 import {
@@ -187,6 +189,178 @@ export async function obterConfigPrecos(casaId: string): Promise<ConfigPrecos | 
     throw new Error(`Item de preços de ${casaId} com formato inválido: ${validado.error.message}`);
   }
   return validado.data;
+}
+
+/** UC-A04, RN14: quantas versões anteriores dos preços ficam recuperáveis. */
+export const LIMITE_HISTORICO_PRECOS = 5;
+
+/** Preços de uma casa com os metadados de controle (`versao`, quem e quando). */
+export interface PrecosArmazenados {
+  config: ConfigPrecos;
+  /** `0` enquanto o admin nunca salvou — o item nasce com os padrões zerados. */
+  versao: number;
+  atualizadoEm: string | undefined;
+  atualizadoPor: string | undefined;
+}
+
+/**
+ * `GetItem CASA#<casaId>/PRECOS` com `versao`/`atualizadoEm`/`atualizadoPor`
+ * (UC-A04). `obterConfigPrecos` devolve só a configuração, que é tudo que a
+ * cotação precisa; o backoffice precisa também da versão para o controle otimista.
+ *
+ * Item criado antes de existir `versao` (os padrões de `criarCasa`) conta como `0`.
+ */
+export async function obterPrecosArmazenados(casaId: string): Promise<PrecosArmazenados | undefined> {
+  const resultado = await documentoDb.send(
+    new GetCommand({ TableName: nomeTabela(), Key: chavePrecos(casaId) }),
+  );
+  if (resultado.Item === undefined) return undefined;
+
+  const validado = configPrecosSchema.safeParse(resultado.Item);
+  if (!validado.success) {
+    throw new Error(`Item de preços de ${casaId} com formato inválido: ${validado.error.message}`);
+  }
+  const item = resultado.Item;
+  return {
+    config: validado.data,
+    versao: typeof item.versao === "number" ? item.versao : 0,
+    atualizadoEm: typeof item.atualizadoEm === "string" ? item.atualizadoEm : undefined,
+    atualizadoPor: typeof item.atualizadoPor === "string" ? item.atualizadoPor : undefined,
+  };
+}
+
+export function erroConflitoVersaoPrecos(): ErroHttp {
+  return new ErroHttp(
+    409,
+    "CONFLITO_VERSAO",
+    "Os preços foram alterados em outra aba. Recarregue para ver a versão atual.",
+  );
+}
+
+/** `SK` do snapshot de uma versão. Preenchido com zeros para a ordem lexicográfica
+ * ser a numérica — é o que permite pegar "as 5 mais recentes" com uma `Query`. */
+function chaveHistoricoPrecos(casaId: string, versao: number): { PK: string; SK: string } {
+  return { PK: `CASA#${casaId}`, SK: `PRECOS#V#${String(versao).padStart(6, "0")}` };
+}
+
+/**
+ * `PUT /api/admin/casas/{casaId}/precos` (UC-A04): numa única transação,
+ * 1. grava os preços novos, condicionados à `versaoAnterior` lida (`409` se outra
+ *    aba salvou antes);
+ * 2. guarda o snapshot anterior como `PRECOS#V#<versao>` (RN14) — exceto quando o
+ *    anterior é o padrão zerado de `criarCasa` (`versaoAnterior === 0`), que não é
+ *    dado do admin e só ocuparia uma das cinco vagas do histórico;
+ * 3. marca `publicacaoPendente` na casa (RN13), sem tocar na `versao` dela — a
+ *    versão da casa é a do `PUT /casas`, e mexer nela aqui geraria falso
+ *    `CONFLITO_VERSAO` em quem edita a casa em outra aba.
+ *
+ * Depois da transação poda o histórico além do limite, em "melhor esforço": se a
+ * poda falhar o salvamento já valeu, e a próxima escrita poda de novo.
+ */
+export async function salvarPrecos(
+  casaId: string,
+  novaConfig: ConfigPrecos,
+  anterior: PrecosArmazenados,
+  atualizadoPor: string,
+  agora: string,
+): Promise<number> {
+  const novaVersao = anterior.versao + 1;
+  const condicaoVersao =
+    anterior.versao === 0 ? "attribute_not_exists(versao) OR versao = :v" : "versao = :v";
+
+  const itens: NonNullable<TransactWriteCommandInput["TransactItems"]> = [
+    {
+      Put: {
+        TableName: nomeTabela(),
+        Item: {
+          ...chavePrecos(casaId),
+          ...novaConfig,
+          versao: novaVersao,
+          atualizadoEm: agora,
+          atualizadoPor,
+        },
+        ConditionExpression: condicaoVersao,
+        ExpressionAttributeValues: { ":v": anterior.versao },
+      },
+    },
+    {
+      Update: {
+        TableName: nomeTabela(),
+        Key: chaveCasa(casaId),
+        ConditionExpression: "attribute_exists(PK)",
+        UpdateExpression: "SET publicacaoPendente = :pendente",
+        ExpressionAttributeValues: { ":pendente": true },
+      },
+    },
+  ];
+  if (anterior.versao > 0) {
+    itens.push({
+      Put: {
+        TableName: nomeTabela(),
+        Item: {
+          ...chaveHistoricoPrecos(casaId, anterior.versao),
+          ...anterior.config,
+          versao: anterior.versao,
+          atualizadoEm: anterior.atualizadoEm,
+          atualizadoPor: anterior.atualizadoPor,
+        },
+      },
+    });
+  }
+
+  try {
+    await documentoDb.send(new TransactWriteCommand({ TransactItems: itens }));
+  } catch (erro) {
+    if (erro instanceof TransactionCanceledException) {
+      const motivos = erro.CancellationReasons ?? [];
+      // Índice 0 = preços (condição de versão); 1 = casa (`attribute_exists`).
+      if (motivos[0]?.Code === "ConditionalCheckFailed") {
+        throw erroConflitoVersaoPrecos();
+      }
+      if (motivos[1]?.Code === "ConditionalCheckFailed") {
+        throw new ErroHttp(404, "NAO_ENCONTRADO", "Casa não encontrada.");
+      }
+    }
+    throw erro;
+  }
+
+  await podarHistoricoPrecos(casaId).catch(() => undefined);
+  return novaVersao;
+}
+
+/** Lista as chaves do histórico, da versão mais nova para a mais antiga. */
+async function listarChavesHistoricoPrecos(casaId: string): Promise<Array<{ PK: string; SK: string }>> {
+  const resultado = await documentoDb.send(
+    new QueryCommand({
+      TableName: nomeTabela(),
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefixo)",
+      ExpressionAttributeValues: { ":pk": `CASA#${casaId}`, ":prefixo": "PRECOS#V#" },
+      ProjectionExpression: "PK, SK",
+      ScanIndexForward: false,
+    }),
+  );
+  return (resultado.Items ?? []).map((item) => ({ PK: item.PK as string, SK: item.SK as string }));
+}
+
+async function podarHistoricoPrecos(casaId: string): Promise<void> {
+  const excedentes = (await listarChavesHistoricoPrecos(casaId)).slice(LIMITE_HISTORICO_PRECOS);
+  await Promise.all(
+    excedentes.map((chave) =>
+      documentoDb.send(new DeleteCommand({ TableName: nomeTabela(), Key: chave })),
+    ),
+  );
+}
+
+/**
+ * Apaga todo o histórico de preços de uma casa. Chamado depois de `excluirCasa`
+ * (a transação de exclusão não consegue incluir itens que ela ainda não conhece).
+ * No máximo `LIMITE_HISTORICO_PRECOS` itens, então um laço simples basta.
+ */
+export async function apagarHistoricoPrecos(casaId: string): Promise<void> {
+  const chaves = await listarChavesHistoricoPrecos(casaId);
+  await Promise.all(
+    chaves.map((chave) => documentoDb.send(new DeleteCommand({ TableName: nomeTabela(), Key: chave }))),
+  );
 }
 
 /**

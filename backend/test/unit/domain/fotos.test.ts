@@ -61,6 +61,12 @@ describe("extrairDimensoes (RN14)", () => {
     expect(extrairDimensoes(pngTruncado)).toBeUndefined();
   });
 
+  it("devolve undefined para cabeçalho com largura ou altura zero", () => {
+    // Cabeçalho íntegro mas com dimensão 0: uma imagem sem área não é foto de casa.
+    expect(extrairDimensoes(construirPng(0, 100))).toBeUndefined();
+    expect(extrairDimensoes(construirPng(100, 0))).toBeUndefined();
+  });
+
   it("devolve undefined em vez de lançar, para buffer vazio", () => {
     expect(extrairDimensoes(Buffer.alloc(0))).toBeUndefined();
   });
