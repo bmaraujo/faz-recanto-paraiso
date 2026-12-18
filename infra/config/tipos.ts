@@ -11,6 +11,18 @@
  */
 export type Stage = "dev" | "prod";
 
+/**
+ * Teto de execuções concorrentes reservadas por Lambda — proteção de custo
+ * contra tráfego anormal. A AWS exige que a conta sempre mantenha 10
+ * execuções NÃO reservadas; contas novas vêm com limite total de 10, o que
+ * torna qualquer reserva inválida (deploy falha com
+ * "decreases account's UnreservedConcurrentExecution below its minimum").
+ */
+export interface ConcorrenciaReservada {
+  readonly apiPublica: number;
+  readonly apiAdmin: number;
+}
+
 export interface ConfigStage {
   readonly stage: Stage;
   readonly pontoRecuperacaoContinua: boolean;
@@ -19,6 +31,11 @@ export interface ConfigStage {
   readonly retemBucketAoDestruirStack: boolean;
   readonly retencaoLogDias: number;
   readonly siteUrl: string;
+  /**
+   * `undefined` = sem reserva (o limite da conta já é o teto). Só preencha
+   * depois de aumentar a cota "Concurrent executions" no Service Quotas.
+   */
+  readonly concorrenciaReservada?: ConcorrenciaReservada;
 }
 
 export function sufixoStage(nome: string, stage: Stage): string {
