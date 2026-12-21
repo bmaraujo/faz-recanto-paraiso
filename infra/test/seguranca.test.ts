@@ -69,6 +69,23 @@ describe.each(["dev", "prod"] as const)("stage %s", (stage) => {
     });
   });
 
+  it("api-publica só lê o banco: Get/BatchGet/Query, nunca Scan nem escrita", () => {
+    const politicas = Template.fromStack(backend).findResources("AWS::IAM::Policy");
+    const [, politica] = Object.entries(politicas).find(([id]) =>
+      id.startsWith("ApiPublicaServiceRoleDefaultPolicy"),
+    ) ?? [];
+    const acoes = JSON.stringify(politica);
+
+    // BatchGetItem: a listagem da vitrine lê os preços das casas numa ida só (UC-P01).
+    // Sem esta ação a rota funciona em teste local e dá AccessDenied no ambiente real.
+    for (const permitida of ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query"]) {
+      expect(acoes, permitida).toContain(permitida);
+    }
+    for (const proibida of ["dynamodb:Scan", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:TransactWriteItems", "dynamodb:*"]) {
+      expect(acoes, proibida).not.toContain(proibida);
+    }
+  });
+
   it("a permissão de S3 da api-admin é restrita ao prefixo midia/casas/*, nunca o bucket inteiro", () => {
     const template = Template.fromStack(backend);
     const policies = JSON.stringify(template.findResources("AWS::IAM::Policy"));

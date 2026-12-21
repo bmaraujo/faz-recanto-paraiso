@@ -16,6 +16,7 @@ import {
   TransactionCanceledException,
 } from "@aws-sdk/client-dynamodb";
 import {
+  BatchGetCommand,
   DeleteCommand,
   DynamoDBDocumentClient,
   GetCommand,
@@ -23,6 +24,7 @@ import {
   QueryCommand,
   TransactWriteCommand,
   UpdateCommand,
+  type BatchGetCommandOutput,
   type TransactWriteCommandInput,
 } from "@aws-sdk/lib-dynamodb";
 
@@ -189,6 +191,76 @@ export async function obterConfigPrecos(casaId: string): Promise<ConfigPrecos | 
     throw new Error(`Item de preços de ${casaId} com formato inválido: ${validado.error.message}`);
   }
   return validado.data;
+}
+
+/**
+ * Casas visíveis na vitrine (UC-P01, RN1): só `ATIVA`. Lê a mesma lista que o
+ * backoffice (poucas casas por fazenda) e filtra em código — um `FilterExpression`
+ * no `Query` não leria menos do índice, só devolveria menos itens.
+ */
+export async function listarCasasAtivas(): Promise<Casa[]> {
+  return (await listarCasas()).filter((casa) => casa.status === "ATIVA");
+}
+
+/**
+ * Casa pelo slug (`GET /api/casas/{slug}`, UC-P01): `SLUG#<slug>` → `casaId` →
+ * `CASA#<casaId>/META`. Duas leituras por chave, sem `Scan`. `undefined` se o slug
+ * não existe — quem chama decide o que fazer com `RASCUNHO`/`INATIVA` (404, E2).
+ */
+export async function obterCasaPorSlug(slug: string): Promise<Casa | undefined> {
+  const indice = await documentoDb.send(
+    new GetCommand({ TableName: nomeTabela(), Key: chaveSlug(slug) }),
+  );
+  const casaId: unknown = indice.Item?.casaId;
+  if (typeof casaId !== "string") return undefined;
+  return obterCasa(casaId);
+}
+
+/** Limite de chaves por `BatchGetItem` do DynamoDB. */
+const LIMITE_BATCH_GET = 100;
+/** Quantas vezes reenviar chaves que o DynamoDB devolveu como não processadas. */
+const TENTATIVAS_BATCH_GET = 3;
+
+/**
+ * Preços de várias casas em **uma** ida ao banco (`BatchGetItem`), em vez de um
+ * `GetItem` por casa — a listagem da vitrine precisa do "a partir de" de cada card
+ * (UC-P01) e N leituras sequenciais seriam o N+1 que este projeto evita.
+ *
+ * Casa sem item de preços, ou com item de forma inválida, simplesmente não aparece
+ * no mapa: uma casa defeituosa não deve derrubar a listagem das outras. Chaves que o
+ * DynamoDB devolve como `UnprocessedKeys` (throttle) são reenviadas até
+ * `TENTATIVAS_BATCH_GET` vezes; se ainda sobrarem, lança — melhor um erro que uma
+ * vitrine sem metade das casas.
+ */
+export async function obterConfigPrecosDeCasas(casaIds: string[]): Promise<Map<string, ConfigPrecos>> {
+  const encontrados = new Map<string, ConfigPrecos>();
+
+  for (let inicio = 0; inicio < casaIds.length; inicio += LIMITE_BATCH_GET) {
+    let pendentes: Array<{ PK: string; SK: string }> | undefined = casaIds
+      .slice(inicio, inicio + LIMITE_BATCH_GET)
+      .map((casaId) => chavePrecos(casaId));
+
+    for (let tentativa = 0; pendentes !== undefined && pendentes.length > 0; tentativa += 1) {
+      if (tentativa >= TENTATIVAS_BATCH_GET) {
+        throw new Error("BatchGetItem de preços não terminou: chaves não processadas após as tentativas.");
+      }
+      const resposta: BatchGetCommandOutput = await documentoDb.send(
+        new BatchGetCommand({ RequestItems: { [nomeTabela()]: { Keys: pendentes } } }),
+      );
+
+      for (const item of resposta.Responses?.[nomeTabela()] ?? []) {
+        const validado = configPrecosSchema.safeParse(item);
+        if (validado.success) {
+          encontrados.set((item.PK as string).slice("CASA#".length), validado.data);
+        }
+      }
+      pendentes = resposta.UnprocessedKeys?.[nomeTabela()]?.Keys as
+        | Array<{ PK: string; SK: string }>
+        | undefined;
+    }
+  }
+
+  return encontrados;
 }
 
 /** UC-A04, RN14: quantas versões anteriores dos preços ficam recuperáveis. */

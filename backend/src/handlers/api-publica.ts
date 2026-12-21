@@ -11,15 +11,15 @@
  * - `GET /api/saude`                      — Fase 0
  * - `GET /api/casas/{id}/disponibilidade` — Fase 1
  * - `POST /api/cotacao`                   — Fase 1
- * - `GET /api/config-publica`             — Fase 1 (esta entrega)
- * - `GET /api/casas`                      — Fase 1, a seguir
- * - `GET /api/casas/{slug}`               — Fase 1
+ * - `GET /api/config-publica`             — Fase 1
+ * - `GET /api/casas`                      — Fase 1 (UC-P01, esta entrega)
+ * - `GET /api/casas/{slug}`               — Fase 1 (UC-P01, esta entrega)
  * - (demais rotas: Fase 2+)
  */
 
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 
-import { entradaCotacaoPublicaSchema } from "@recanto/shared";
+import { ehSlugValido, entradaCotacaoPublicaSchema } from "@recanto/shared";
 
 import { formatarInstanteIso, hojeEmSaoPaulo } from "../domain/datas";
 import { projetarConfigGeralPublica } from "../domain/configGeral";
@@ -32,17 +32,26 @@ import {
   type OcupacaoNoite,
 } from "../domain/disponibilidade";
 import { calcularCotacao, ehErroCotacao } from "../domain/precos";
+import { ordenarCasasParaVitrine, projetarCasaDetalhe, projetarCasaResumo } from "../domain/vitrine";
 import { lerConfiguracaoAmbiente } from "../lib/config";
 import {
   consultarOcupacoes,
+  listarCasasAtivas,
+  obterCasaPorSlug,
   obterConfigGeral,
   obterConfigPrecos,
+  obterConfigPrecosDeCasas,
   obterStatusCasa,
   type ItemOcupacao,
 } from "../lib/db";
 import { decodificarCorpo, respostaErro, respostaJson } from "../lib/http";
+import { renderizarMarkdownSeguro } from "../lib/markdown";
 
 const ROTA_DISPONIBILIDADE = /^\/api\/casas\/([^/]+)\/disponibilidade$/;
+const ROTA_CASA_POR_SLUG = /^\/api\/casas\/([^/]+)$/;
+
+/** Cache da vitrine no CloudFront e no navegador (docs/03-tecnico/03-api-publica.md). */
+const CACHE_VITRINE = "public, max-age=300";
 
 /** UC-P03: mais restritivo que o limite geral de 16 KB da API pública. */
 const TAMANHO_MAX_CORPO_COTACAO_BYTES = 1024;
@@ -61,6 +70,15 @@ export async function handler(
   if (casaMatch !== null) {
     const casaId = casaMatch[1] as string;
     return respostaDisponibilidade(casaId, evento.queryStringParameters ?? {});
+  }
+
+  if (metodo === "GET" && caminho === "/api/casas") {
+    return respostaListaCasas();
+  }
+
+  const slugMatch = metodo === "GET" ? ROTA_CASA_POR_SLUG.exec(caminho) : null;
+  if (slugMatch !== null) {
+    return respostaDetalheCasa(slugMatch[1] as string);
   }
 
   if (metodo === "POST" && caminho === "/api/cotacao") {
@@ -215,4 +233,60 @@ async function respostaConfigPublica(): Promise<APIGatewayProxyStructuredResultV
   return respostaJson(200, projetarConfigGeralPublica(configGeral), {
     "cache-control": "public, max-age=300",
   });
+}
+
+/**
+ * `GET /api/casas` (UC-P01): a vitrine. Só `ATIVA` (RN1), na ordem de RN2, com os
+ * preços de todas lidos num único `BatchGetItem`.
+ *
+ * Casa sem preços, ou sem foto, é omitida em vez de derrubar a listagem inteira —
+ * nenhuma das duas deveria ser possível para uma casa `ATIVA` (RN6; `PUT .../precos`
+ * só aceita configuração válida), então omitir é a defesa contra dado corrompido, não
+ * um caminho esperado.
+ */
+async function respostaListaCasas(): Promise<APIGatewayProxyStructuredResultV2> {
+  const casas = ordenarCasasParaVitrine(await listarCasasAtivas());
+  const precos = await obterConfigPrecosDeCasas(casas.map((casa) => casa.casaId));
+
+  const itens = casas.flatMap((casa) => {
+    const precosDaCasa = precos.get(casa.casaId);
+    const resumo = precosDaCasa === undefined ? undefined : projetarCasaResumo(casa, precosDaCasa);
+    return resumo === undefined ? [] : [resumo];
+  });
+
+  return respostaJson(200, { casas: itens }, { "cache-control": CACHE_VITRINE });
+}
+
+function casaNaoEncontrada(): APIGatewayProxyStructuredResultV2 {
+  return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
+}
+
+/**
+ * `GET /api/casas/{slug}` (UC-P01). Slug inexistente, `RASCUNHO` e `INATIVA` dão o
+ * **mesmo** `404` (E1, E2): a resposta não pode revelar que uma casa fora do ar
+ * existe. O slug é validado antes de qualquer leitura — um valor fora do formato nunca
+ * existiu, e não vale uma ida ao banco.
+ *
+ * `descricao`, `regras` e `comoChegar` são Markdown no banco; viram HTML sanitizado
+ * aqui, no servidor (`lib/markdown.ts`) — o navegador nunca recebe Markdown cru.
+ */
+async function respostaDetalheCasa(slug: string): Promise<APIGatewayProxyStructuredResultV2> {
+  if (!ehSlugValido(slug)) return casaNaoEncontrada();
+
+  const casa = await obterCasaPorSlug(slug);
+  if (casa === undefined || casa.status !== "ATIVA") return casaNaoEncontrada();
+
+  const [precos, configGeral] = await Promise.all([obterConfigPrecos(casa.casaId), obterConfigGeral()]);
+  if (precos === undefined) return casaNaoEncontrada();
+
+  const { regras } = casa;
+  const { comoChegar } = casa.localizacao;
+  const detalhe = projetarCasaDetalhe(casa, precos, configGeral, {
+    descricaoHtml: renderizarMarkdownSeguro(casa.descricao),
+    ...(regras && { regrasHtml: renderizarMarkdownSeguro(regras) }),
+    ...(comoChegar && { comoChegarHtml: renderizarMarkdownSeguro(comoChegar) }),
+  });
+  if (detalhe === undefined) return casaNaoEncontrada();
+
+  return respostaJson(200, detalhe, { "cache-control": CACHE_VITRINE });
 }
