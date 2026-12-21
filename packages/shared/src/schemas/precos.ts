@@ -18,6 +18,14 @@ import { dataISOSchema } from "./comum";
 /** Centavos: inteiro, nunca negativo. Dinheiro em `float` não é aceito na fronteira. */
 const centavosSchema = z.number().int().nonnegative();
 
+/**
+ * Contagens (noites, hóspedes): inteiro não negativo. **Zero passa de propósito** —
+ * "pelo menos 1" é regra de negócio de `validarConfigPrecos`, que responde `422` com
+ * a mensagem do UC-A04 (E3, E4); um `.positive()` aqui viraria um `400` genérico, sem
+ * dizer ao admin o que corrigir. Mesma separação de `diariaBaseCentavos`.
+ */
+const contagemSchema = z.number().int().nonnegative();
+
 export const diaDaSemanaSchema = z.enum(DIAS_DA_SEMANA);
 
 export const periodoPrecoSchema: z.ZodType<PeriodoPreco> = z.object({
@@ -26,7 +34,7 @@ export const periodoPrecoSchema: z.ZodType<PeriodoPreco> = z.object({
   inicio: dataISOSchema,
   fim: dataISOSchema,
   diariaCentavos: centavosSchema,
-  minNoites: z.number().int().positive(),
+  minNoites: contagemSchema,
 });
 
 export const configPrecosSchema: z.ZodType<ConfigPrecos> = z.object({
@@ -35,10 +43,41 @@ export const configPrecosSchema: z.ZodType<ConfigPrecos> = z.object({
   diasFimDeSemana: z.array(diaDaSemanaSchema),
   temporadas: z.array(periodoPrecoSchema),
   feriados: z.array(periodoPrecoSchema),
-  minNoitesPadrao: z.number().int().positive(),
-  maxNoites: z.number().int().positive(),
+  minNoitesPadrao: contagemSchema,
+  maxNoites: contagemSchema,
   taxaLimpezaCentavos: centavosSchema,
-  hospedesInclusos: z.number().int().positive(),
-  capacidadeMaxima: z.number().int().positive(),
+  hospedesInclusos: contagemSchema,
+  capacidadeMaxima: contagemSchema,
   valorHospedeExtraPorNoiteCentavos: centavosSchema,
 });
+
+/**
+ * Corpo de `PUT /api/admin/casas/{casaId}/precos` (UC-A04): a configuração mais
+ * `versao` para controle otimista. Só forma — as regras (diária base > 0, período
+ * invertido, teto de sanidade...) são de `validarConfigPrecos`, para o erro sair com
+ * código e mensagem próprios (`422 CONFIGURACAO_INVALIDA`) e não como `400` genérico.
+ */
+export const precosEdicaoSchema = configPrecosSchema.and(
+  z.object({ versao: z.number().int().nonnegative() }),
+);
+
+export type PrecosEdicao = z.infer<typeof precosEdicaoSchema>;
+
+/**
+ * Corpo de `POST /api/admin/casas/{casaId}/precos/validar` (UC-A04): a configuração
+ * ainda **não salva** e, opcionalmente, uma estadia para simular com ela — é o que
+ * alimenta o simulador embutido da tela.
+ */
+export const validarPrecosSchema = configPrecosSchema.and(
+  z.object({
+    simulacao: z
+      .object({
+        checkin: dataISOSchema,
+        checkout: dataISOSchema,
+        hospedes: z.number().int().positive(),
+      })
+      .optional(),
+  }),
+);
+
+export type ValidarPrecos = z.infer<typeof validarPrecosSchema>;

@@ -104,7 +104,7 @@ describe("periodoPrecoSchema", () => {
     );
   });
 
-  it("rejeita minNoites zero ou negativo", () => {
+  it("rejeita minNoites negativo ou fracionário; zero passa para validarConfigPrecos recusar com 422", () => {
     const base = {
       id: "p1",
       nome: "Período",
@@ -112,8 +112,9 @@ describe("periodoPrecoSchema", () => {
       fim: "2026-12-31",
       diariaCentavos: 1000,
     };
-    expect(periodoPrecoSchema.safeParse({ ...base, minNoites: 0 }).success).toBe(false);
+    expect(periodoPrecoSchema.safeParse({ ...base, minNoites: 0 }).success).toBe(true);
     expect(periodoPrecoSchema.safeParse({ ...base, minNoites: -1 }).success).toBe(false);
+    expect(periodoPrecoSchema.safeParse({ ...base, minNoites: 1.5 }).success).toBe(false);
   });
 
   it("não valida que fim >= inicio — fica para validarConfigPrecos", () => {

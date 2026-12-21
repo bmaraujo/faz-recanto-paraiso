@@ -9,6 +9,7 @@ import {
   type EntradaCotacao,
   type PeriodoPreco,
   MAX_NOITES_PERMITIDO,
+  LIMITE_VALOR_CENTAVOS,
   calcularCotacao,
   ehErroCotacao,
   validarConfigPrecos,
@@ -492,6 +493,23 @@ describe("validarConfigPrecos", () => {
       taxaLimpezaCentavos: -1,
     });
     expect(codigos(erros).filter((c) => c === "VALOR_INVALIDO")).toHaveLength(2);
+  });
+
+  it("rejeita valores acima de R$ 100.000,00 (teto de sanidade, UC-A04 caso 6)", () => {
+    const acima = LIMITE_VALOR_CENTAVOS + 1;
+    const { erros } = validarConfigPrecos({ ...CONFIG_BASE, diariaBaseCentavos: acima });
+    expect(codigos(erros)).toContain("VALOR_INVALIDO");
+    // Acima do teto não é "zero": a mensagem de diária obrigatória seria enganosa.
+    expect(codigos(erros)).not.toContain("DIARIA_BASE_OBRIGATORIA");
+
+    expect(
+      codigos(validarConfigPrecos({ ...CONFIG_BASE, diariaBaseCentavos: LIMITE_VALOR_CENTAVOS }).erros),
+    ).not.toContain("VALOR_INVALIDO");
+    expect(
+      codigos(
+        validarConfigPrecos({ ...CONFIG_BASE, feriados: [periodo({ diariaCentavos: acima })] }).erros,
+      ),
+    ).toContain("VALOR_INVALIDO");
   });
 
   it("exige diária base maior que zero", () => {

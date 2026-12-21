@@ -15,6 +15,9 @@
  * - `POST /api/admin/casas/{casaId}/fotos/upload` — UC-A03 (presigned POST)
  * - `POST /api/admin/casas/{casaId}/fotos` — UC-A03 (esta entrega, registro
  *   com verificação de magic number; ordem/edição/exclusão ainda não têm rota)
+ * - `GET`/`PUT /api/admin/casas/{casaId}/precos` e `POST .../precos/validar` — UC-A04
+ *   (esta entrega; histórico, restauração, reajuste em % e cópia entre casas ainda
+ *   não têm rota)
  * - (demais rotas de outros UCs de backoffice: a seguir)
  */
 
@@ -32,27 +35,35 @@ import {
   casaEntradaSchema,
   construirChaveFoto,
   fotoUploadSchema,
+  precosEdicaoSchema,
   registrarFotoSchema,
+  validarPrecosSchema,
   type Casa,
   type Foto,
+  type ProblemaConfig,
   type TipoFotoAceito,
 } from "@recanto/shared";
 
 import { detectarTipoPorMagicNumber, extrairDimensoes } from "../domain/fotos";
 import { avaliarCompletudeParaAtivar, ehEdicaoDeSlugPermitida } from "../domain/casas";
 import { formatarInstanteIso, hojeEmSaoPaulo } from "../domain/datas";
-import { validarConfigPrecos } from "../domain/precos";
+import { calcularCotacao, ehErroCotacao, validarConfigPrecos } from "../domain/precos";
 import { criarVerificadorAdmin, exigirAdmin, type Identidade, type VerificadorAdmin } from "../lib/auth";
 import {
   alterarStatusCasa,
+  apagarHistoricoPrecos,
   atualizarCasa,
   criarCasa,
+  erroConflitoVersaoPrecos,
   excluirCasa,
   existeOcupacaoFutura,
   listarCasas,
   obterCasa,
+  obterConfigGeral,
   obterConfigPrecos,
+  obterPrecosArmazenados,
   registrarFoto,
+  salvarPrecos,
 } from "../lib/db";
 import { ErroHttp } from "../lib/erros";
 import { decodificarCorpo, respostaErro, respostaJson } from "../lib/http";
@@ -62,6 +73,8 @@ const ROTA_CASA_POR_ID = /^\/api\/admin\/casas\/([^/]+)$/;
 const ROTA_STATUS_CASA = /^\/api\/admin\/casas\/([^/]+)\/status$/;
 const ROTA_UPLOAD_FOTO = /^\/api\/admin\/casas\/([^/]+)\/fotos\/upload$/;
 const ROTA_FOTOS = /^\/api\/admin\/casas\/([^/]+)\/fotos$/;
+const ROTA_PRECOS = /^\/api\/admin\/casas\/([^/]+)\/precos$/;
+const ROTA_PRECOS_VALIDAR = /^\/api\/admin\/casas\/([^/]+)\/precos\/validar$/;
 
 /** Mesma ordem de grandeza dos campos de texto de `casaEntradaSchema`
  * (`descricao`, `regras`, `comoChegar`, 10.000 chars cada) mais a margem dos
@@ -117,6 +130,19 @@ export async function handler(
     if (fotosMatch !== null) {
       const casaId = fotosMatch[1] as string;
       return await registrarFotoHandler(evento, casaId, identidade);
+    }
+
+    const precosMatch = metodo === "GET" || metodo === "PUT" ? ROTA_PRECOS.exec(caminho) : null;
+    if (precosMatch !== null) {
+      const casaId = precosMatch[1] as string;
+      if (metodo === "GET") return await obterPrecosHandler(casaId);
+      return await atualizarPrecosHandler(evento, casaId, identidade);
+    }
+
+    const validarPrecosMatch = metodo === "POST" ? ROTA_PRECOS_VALIDAR.exec(caminho) : null;
+    if (validarPrecosMatch !== null) {
+      const casaId = validarPrecosMatch[1] as string;
+      return await validarPrecosHandler(evento, casaId);
     }
 
     const casaMatch =
@@ -635,6 +661,144 @@ async function excluirCasaHandler(casaId: string): Promise<APIGatewayProxyStruct
   }
 
   await excluirCasa(casaExistente);
+  await apagarHistoricoPrecos(casaId);
 
   return respostaJson(200, { casaId });
+}
+
+/** Formato de `erros[]`/`avisos[]` do contrato de UC-A04: `campos` é uma lista,
+ * mesmo quando o domínio aponta um campo só. */
+function paraProblemaDeApi(problema: ProblemaConfig): {
+  codigo: string;
+  mensagem: string;
+  campos: string[];
+} {
+  return { codigo: problema.codigo, mensagem: problema.mensagem, campos: [problema.campo] };
+}
+
+/**
+ * `GET /api/admin/casas/{casaId}/precos` (UC-A04): a configuração salva, com
+ * `versao` (para o `PUT`), e `valido`/`avisos` calculados na hora — nunca
+ * guardados, para não ficarem desatualizados se as regras mudarem.
+ */
+async function obterPrecosHandler(casaId: string): Promise<APIGatewayProxyStructuredResultV2> {
+  const precos = await obterPrecosArmazenados(casaId);
+  if (precos === undefined) {
+    return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
+  }
+
+  const { erros, avisos } = validarConfigPrecos(precos.config, hojeEmSaoPaulo(new Date()));
+  return respostaJson(200, {
+    ...precos.config,
+    versao: precos.versao,
+    valido: erros.length === 0,
+    avisos: avisos.map(paraProblemaDeApi),
+    atualizadoEm: precos.atualizadoEm,
+    atualizadoPor: precos.atualizadoPor,
+  });
+}
+
+/**
+ * `PUT /api/admin/casas/{casaId}/precos` (UC-A04). `validarConfigPrecos` é a
+ * mesma função do navegador, aqui com autoridade: **erro** bloqueia (`422
+ * CONFIGURACAO_INVALIDA`), **aviso** salva e volta na resposta (E6–E8).
+ *
+ * RN12: nada aqui toca em reservas — os valores ficam congelados no item de
+ * cada reserva. `reservasFuturasAfetadas` é `0` fixo até existir reserva de
+ * verdade, mesmo critério de `reservasAtivas` em `GET /casas`.
+ */
+async function atualizarPrecosHandler(
+  evento: APIGatewayProxyEventV2,
+  casaId: string,
+  identidade: Identidade,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const corpo = lerCorpoJson(evento);
+  if ("resposta" in corpo) return corpo.resposta;
+
+  const entrada = precosEdicaoSchema.safeParse(corpo.dados);
+  if (!entrada.success) {
+    return respostaErro(400, "ENTRADA_INVALIDA", "Dados de preços inválidos.", {
+      campos: entrada.error.issues.map((problema) => problema.path.join(".")),
+    });
+  }
+  const { versao, ...config } = entrada.data;
+
+  const anterior = await obterPrecosArmazenados(casaId);
+  if (anterior === undefined) {
+    return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
+  }
+  if (versao !== anterior.versao) throw erroConflitoVersaoPrecos();
+
+  const { erros, avisos } = validarConfigPrecos(config, hojeEmSaoPaulo(new Date()));
+  if (erros.length > 0) {
+    return respostaErro(422, "CONFIGURACAO_INVALIDA", "A configuração de preços é inválida.", {
+      erros: erros.map(paraProblemaDeApi),
+    });
+  }
+
+  const agora = formatarInstanteIso(new Date());
+  const novaVersao = await salvarPrecos(casaId, config, anterior, identidade.sub, agora);
+
+  return respostaJson(200, {
+    precos: { ...config, versao: novaVersao, atualizadoEm: agora, atualizadoPor: identidade.sub },
+    avisos: avisos.map(paraProblemaDeApi),
+    reservasFuturasAfetadas: 0,
+    publicacaoPendente: true,
+  });
+}
+
+/**
+ * `POST /api/admin/casas/{casaId}/precos/validar` (UC-A04): valida e simula **sem
+ * salvar** — alimenta o simulador embutido, que mostra o efeito antes de o admin
+ * confirmar (a defesa contra "R$ 500 digitado como 50000").
+ *
+ * A cotação só é calculada se a configuração não tem erro: com erro, a cotação
+ * seria sobre números que o próprio `PUT` recusaria. Erro da cotação em si
+ * (antecedência mínima, capacidade...) volta em `erroCotacao`, não como `4xx` —
+ * a validação da configuração deu certo, só a estadia simulada é que não vale.
+ */
+async function validarPrecosHandler(
+  evento: APIGatewayProxyEventV2,
+  casaId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const corpo = lerCorpoJson(evento);
+  if ("resposta" in corpo) return corpo.resposta;
+
+  const entrada = validarPrecosSchema.safeParse(corpo.dados);
+  if (!entrada.success) {
+    return respostaErro(400, "ENTRADA_INVALIDA", "Dados de preços inválidos.", {
+      campos: entrada.error.issues.map((problema) => problema.path.join(".")),
+    });
+  }
+  const { simulacao, ...config } = entrada.data;
+
+  if ((await obterCasa(casaId)) === undefined) {
+    return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
+  }
+
+  const hoje = hojeEmSaoPaulo(new Date());
+  const { erros, avisos } = validarConfigPrecos(config, hoje);
+
+  let cotacao = null;
+  let erroCotacao = null;
+  if (simulacao !== undefined && erros.length === 0) {
+    const resultado = calcularCotacao(config, {
+      ...simulacao,
+      hoje,
+      configGeral: await obterConfigGeral(),
+    });
+    if (ehErroCotacao(resultado)) {
+      erroCotacao = { erro: resultado.erro, mensagem: resultado.mensagem };
+    } else {
+      cotacao = resultado;
+    }
+  }
+
+  return respostaJson(200, {
+    valido: erros.length === 0,
+    erros: erros.map(paraProblemaDeApi),
+    avisos: avisos.map(paraProblemaDeApi),
+    cotacao,
+    erroCotacao,
+  });
 }

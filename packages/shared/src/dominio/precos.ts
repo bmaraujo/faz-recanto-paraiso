@@ -43,6 +43,13 @@ import {
  */
 export const MAX_NOITES_PERMITIDO = 60;
 
+/**
+ * Teto de sanidade para qualquer valor em dinheiro da configuração: R$ 100.000,00
+ * (UC-A04). Não é regra comercial — é a rede contra o erro mais provável da tela,
+ * digitar reais onde se esperava centavos (ou o contrário), que cobraria 100× o preço.
+ */
+export const LIMITE_VALOR_CENTAVOS = 10_000_000;
+
 /** Acima deste fator sobre a diária base, a diária do período gera aviso. */
 const FATOR_AVISO_DIARIA_ALTA = 10;
 
@@ -488,12 +495,13 @@ export function validarConfigPrecos(
       erro(
         "VALOR_INVALIDO",
         campo,
-        "O valor precisa ser um número inteiro de centavos, maior ou igual a zero.",
+        "O valor precisa ser um número inteiro de centavos, entre zero e R$ 100.000,00.",
       );
     }
   }
 
-  if (!ehCentavosValido(config.diariaBaseCentavos) || config.diariaBaseCentavos === 0) {
+  // `!(> 0)` e não `<= 0`: também pega NaN. Acima do teto é VALOR_INVALIDO, não "zero".
+  if (!(config.diariaBaseCentavos > 0)) {
     erro(
       "DIARIA_BASE_OBRIGATORIA",
       "diariaBaseCentavos",
@@ -570,7 +578,7 @@ export function validarConfigPrecos(
         erro(
           "VALOR_INVALIDO",
           `${onde}.diariaCentavos`,
-          "A diária do período precisa ser maior que zero, em centavos inteiros.",
+          "A diária do período precisa ser maior que zero e no máximo R$ 100.000,00.",
         );
       }
 
@@ -625,7 +633,7 @@ export function validarConfigPrecos(
 }
 
 function ehCentavosValido(valor: number): boolean {
-  return Number.isInteger(valor) && valor >= 0;
+  return Number.isInteger(valor) && valor >= 0 && valor <= LIMITE_VALOR_CENTAVOS;
 }
 
 /** Pares de períodos da mesma lista que compartilham ao menos uma noite. */
