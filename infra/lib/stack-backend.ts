@@ -62,9 +62,11 @@ export class StackBackend extends cdk.Stack {
       retencaoLogDias: config.retencaoLogDias,
       environment: { STAGE: config.stage, TABELA: tabela.tableName },
     });
-    // GetItem/Query: tudo que api-publica lê hoje (disponibilidade, cotação,
-    // config pública). dynamodb:Scan nunca é concedido (regra do projeto).
-    tabela.grant(this.apiPublica, "dynamodb:GetItem", "dynamodb:Query");
+    // GetItem/Query: disponibilidade, cotação, config pública, detalhe por slug.
+    // BatchGetItem: a listagem da vitrine lê os preços de todas as casas numa ida
+    // só, em vez de um GetItem por casa (UC-P01). dynamodb:Scan nunca é concedido
+    // (regra do projeto).
+    tabela.grant(this.apiPublica, "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query");
     this.apiPublica.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
 
     this.apiAdmin = new LambdaNode(this, "ApiAdmin", {

@@ -47,11 +47,12 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 25 | 2026-10-20 | 1 | UC-A03 | Correção: `contentType` fora da allowlist (RN2, ex. SVG) agora responde `422 TIPO_NAO_SUPORTADO`, como o contrato técnico pede — a entrega 24 respondia `400 ENTRADA_INVALIDA`, porque a checagem estava dentro do `z.enum()` do zod em vez de ser regra de negócio no handler | `e0f3751` |
 | 26 | 2026-10-20 | 1 | UC-A03 | `POST /api/admin/casas/{casaId}/fotos` — registro com verificação real (RN13 magic number, RN14 dimensões via `image-size`); `domain/fotos.ts` nasce (pura, zero mock); `lib/s3.ts` ganha `obterMetadadosObjeto`/`lerInicioObjeto`/`apagarObjeto`; `lib/db.ts#registrarFoto` fecha a corrida do limite de 40 fotos com `size(fotos) < :limite` na própria condição da escrita (RN1); `registrarFotoSchema` em `schemas/casa.ts` | `7468f87` |
 | 27 | 2026-12-18 | 0 | — | **Primeiro `cdk deploy` de `dev` (conta `627010764306`, `sa-east-1`)** + dois bugs que só existiam no ambiente real: o bundle ESM das Lambdas quebrava ao iniciar (502 em tudo — dependências CommonJS do AWS SDK pedem `require`; banner `createRequire` em `esbuild.config.mjs`) e registrar foto de chave inexistente dava 502 (o S3 devolve 403, não 404, sem `s3:ListBucket`; `lib/s3.ts` trata 403 como objeto inexistente). `concorrenciaReservada` vira opcional por stage (conta nova tem limite de 10 execuções e a AWS proíbe reservar). `deploy`/`synth`/`diff` passam a fazer o build do backend antes | `95d1f75`, `de40405` |
-| 28 | 2026-12-18 | 1 | UC-A04 | `GET`/`PUT .../precos` e `POST .../precos/validar`; `lib/db.ts` ganha `obterPrecosArmazenados`/`salvarPrecos` (transação: preços + snapshot do histórico + `publicacaoPendente`)/`apagarHistoricoPrecos`; teto de sanidade de R$ 100.000,00 (`LIMITE_VALOR_CENTAVOS`); `precosEdicaoSchema`/`validarPrecosSchema`; contagens do schema de preços passam a aceitar 0 (para o `422` do UC, não um `400`). Também fecha a cobertura de `domain/fotos.ts`, que estava abaixo de 95% desde a entrega 26 | _pendente_ |
+| 28 | 2026-12-18 | 1 | UC-A04 | `GET`/`PUT .../precos` e `POST .../precos/validar`; `lib/db.ts` ganha `obterPrecosArmazenados`/`salvarPrecos` (transação: preços + snapshot do histórico + `publicacaoPendente`)/`apagarHistoricoPrecos`; teto de sanidade de R$ 100.000,00 (`LIMITE_VALOR_CENTAVOS`); `precosEdicaoSchema`/`validarPrecosSchema`; contagens do schema de preços passam a aceitar 0 (para o `422` do UC, não um `400`). Também fecha a cobertura de `domain/fotos.ts`, que estava abaixo de 95% desde a entrega 26 | `77e5a87` |
+| 29 | 2026-12-21 | 1 | UC-P01 | `GET /api/casas` e `GET /api/casas/{slug}` — a vitrine pública. `shared/dominio/vitrine.ts` (projeção por allowlist, `calcularDiariaMinima`, `ordenarCasasParaVitrine`, tipos de resposta reaproveitáveis pelo site); `lib/markdown.ts` (`markdown-it` + `sanitize-html`); `lib/db.ts` ganha `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (`BatchGetItem`, sem N+1); `ehSlugValido` + constantes de tamanho do slug; `stack-backend` ganha `dynamodb:BatchGetItem` na `api-publica` | _pendente_ |
 
 **Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
-As entregas 27 e 28 estão em branches próprias, empilhadas (28 nasce de cima
-de 27), ainda não mergeadas. **As quatro stacks de `dev` estão no ar** desde a
+As entregas 27, 28 e 29 estão em branches próprias, empilhadas (28 nasce de
+cima de 27, 29 de cima de 28), ainda não mergeadas. **As quatro stacks de `dev` estão no ar** desde a
 entrega 27 (`prod` nunca foi deployado). Quem fez o primeiro login na Hosted UI
 e testou as rotas de admin contra a API real foi o proprietário, com o usuário
 admin criado fora do código (decisão 50).
@@ -60,7 +61,7 @@ admin criado fora do código (decisão 50).
 
 ## O que existe hoje, por pacote
 
-### `packages/shared/` — 228 testes, 100% de cobertura em `dominio/`
+### `packages/shared/` — 263 testes, 100% de cobertura em `dominio/`
 
 | Módulo | Conteúdo |
 |---|---|
@@ -68,6 +69,7 @@ admin criado fora do código (decisão 50).
 | `dominio/precos.ts` | `calcularCotacao` (a mesma função do navegador e do servidor), `validarConfigPrecos` |
 | `dominio/disponibilidade.ts` | `verificarDisponibilidade`, `listarNoitesOcupadas`, `noitesOcupadasEm`, `agruparNoitesContiguas`, `validarIntervaloConsulta` |
 | `dominio/casas.ts` + `comodidades.ts` | Slug, URL de mapa permitida, completude para ativar, `ehEdicaoDeSlugPermitida` (RN4) — parte pura de UC-A02; tipo `Casa` completo (`Foto`, `Cama`, `Localizacao`, `Distancia`, `StatusCasa`/`ESTADOS_CASA`) — a forma do item `CASA#<id>/META` persistido; `TIPOS_FOTO_ACEITOS`/`LIMITE_FOTOS_POR_CASA`/`TAMANHO_MAX_FOTO_BYTES`/`construirChaveFoto` (RN1–RN3/RN10/RN11 de UC-A03) |
+| `dominio/vitrine.ts` | Projeção pública das casas (UC-P01): `projetarCasaResumo`/`projetarCasaDetalhe` montam a resposta **campo a campo** (allowlist — `enderecoCompleto`, `lat`/`lng`, `tokenIcal`, `atualizadoPor` e o resto ficam de fora por construção), `calcularDiariaMinima` ("a partir de", RN3), `ordenarCasasParaVitrine` (RN2), `urlPublicaDaFoto`; tipos `CasaPublicaResumo`/`CasaPublicaDetalhe` |
 | `dominio/formato.ts` | `formatarMoeda`, `formatarValorPorNoite` |
 | `dominio/configGeral.ts` | Tipo `ConfigGeral` (forma do item completo) e `projetarConfigGeralPublica` — allowlist de RN14 (UC-A13). **Só forma**: a validação de escrita (RN1–RN16) nasce com a Fase 2 |
 | `schemas/*.ts` | zod: forma de preço, cotação, disponibilidade e Casa (`casaEntradaSchema`/`casaEdicaoSchema`/`casaArmazenadaSchema`, esta validando o item já persistido; `fotoUploadSchema`/`registrarFotoSchema`, UC-A03) — validação de **forma**, nunca de regra de negócio (essa fica em `dominio/`/no handler) |
@@ -75,22 +77,23 @@ admin criado fora do código (decisão 50).
 **Ainda não construído:** telefone (E.164) e mascaramento de e-mail — propositalmente
 adiado para a Fase 2, quando UC-A13/UC-P04/UC-P05 precisarem deles de verdade.
 
-### `backend/` — 141 testes de unidade + 53 de integração (DynamoDB Local)
+### `backend/` — 201 testes de unidade + 65 de integração (DynamoDB Local)
 
 | Módulo | Conteúdo |
 |---|---|
-| `handlers/api-publica.ts` | `GET /api/saude`, `GET /api/casas/{id}/disponibilidade`, `POST /api/cotacao`, `GET /api/config-publica` |
+| `handlers/api-publica.ts` | `GET /api/saude`, `GET /api/casas`, `GET /api/casas/{slug}` (UC-P01), `GET /api/casas/{id}/disponibilidade`, `POST /api/cotacao`, `GET /api/config-publica` |
 | `handlers/api-admin.ts` | CRUD completo de casas (UC-A02): `POST`/`PUT`/`GET`/`DELETE /api/admin/casas{,/{casaId}}`, `POST .../{casaId}/status`; `POST .../{casaId}/fotos/upload` e `POST .../{casaId}/fotos` (UC-A03, presigned POST + registro); `GET`/`PUT .../{casaId}/precos` e `POST .../{casaId}/precos/validar` (UC-A04) — `exigirAdmin` é chamado antes de qualquer roteamento (RN8) |
 | `domain/casas.ts`, `domain/precos.ts`, `domain/datas.ts` | Reexportam de `@recanto/shared` — nunca duplicam lógica |
 | `domain/fotos.ts` | **Não** é reexport (UC-A03 é só do backend): `detectarTipoPorMagicNumber` (RN13) e `extrairDimensoes` (RN14, via `image-size`) — puras, testadas com buffers reais, zero mock |
-| `lib/db.ts` | Cliente DynamoDB (singleton de módulo), builders de chave, `obterStatusCasa`, `obterCasa`/`listarCasas`/`atualizarCasa`/`alterarStatusCasa`/`excluirCasa`/`existeOcupacaoFutura` (UC-A02, valida forma com `casaArmazenadaSchema`), `obterConfigPrecos` (valida forma com `configPrecosSchema`), `obterConfigGeral` (item completo, com padrão por campo), `consultarOcupacoes` (paginada), `criarCasa` (`TransactWriteItems` com unicidade de slug, RN3), `registrarFoto` (UC-A03: `size(fotos) < :limite` na condição da escrita fecha a corrida do limite de 40, RN1), `obterPrecosArmazenados`/`salvarPrecos`/`apagarHistoricoPrecos` (UC-A04: transação preços + histórico + `publicacaoPendente`, versão otimista, histórico podado em 5) |
+| `lib/db.ts` | Cliente DynamoDB (singleton de módulo), builders de chave, `obterStatusCasa`, `obterCasa`/`listarCasas`/`atualizarCasa`/`alterarStatusCasa`/`excluirCasa`/`existeOcupacaoFutura` (UC-A02, valida forma com `casaArmazenadaSchema`), `obterConfigPrecos` (valida forma com `configPrecosSchema`), `obterConfigGeral` (item completo, com padrão por campo), `consultarOcupacoes` (paginada), `criarCasa` (`TransactWriteItems` com unicidade de slug, RN3), `registrarFoto` (UC-A03: `size(fotos) < :limite` na condição da escrita fecha a corrida do limite de 40, RN1), `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (UC-P01: `BatchGetItem` em lotes de 100, com retentativa de `UnprocessedKeys`), `obterPrecosArmazenados`/`salvarPrecos`/`apagarHistoricoPrecos` (UC-A04: transação preços + histórico + `publicacaoPendente`, versão otimista, histórico podado em 5) |
+| `lib/markdown.ts` | `renderizarMarkdownSeguro` (UC-P01; depois, e-mails — ADR-007): `markdown-it` com `html: false` + `sanitize-html` com allowlist de tags/atributos/esquemas. `sanitizarHtml` é exportado separado para a camada 2 ser testada sozinha |
 | `lib/s3.ts` | Cliente S3 (singleton de módulo): `criarPresignedPostFoto`, `obterMetadadosObjeto` (`HeadObject`), `lerInicioObjeto` (`GetObject` com `Range`, 64 KiB), `apagarObjeto` (UC-A03) — coberto só por teste de integração, mesma convenção de `lib/db.ts` |
 | `lib/config.ts`, `lib/http.ts` | Leitura de ambiente (`STAGE`/`VERSAO`), envelope de resposta/erro do contrato, `decodificarCorpo` (compartilhado por toda rota que recebe JSON) |
 | `lib/auth.ts` (`exigirAdmin`, `criarVerificadorAdmin`) + `lib/erros.ts` (`ErroHttp`) | Verificação do JWT do Cognito (UC-A01) — `aws-jwt-verify`. Consumida por `handlers/api-admin.ts` |
-| `test/integracao/` | `disponibilidade.test.ts`, `cotacao.test.ts`, `config-publica.test.ts`, `admin-casas.test.ts`, `admin-fotos.test.ts`, `admin-precos.test.ts` — DynamoDB Local via Docker Compose, cada arquivo com seu próprio nome de tabela (`TABELA`) para rodar em paralelo sem colidir |
+| `test/integracao/` | `disponibilidade.test.ts`, `cotacao.test.ts`, `config-publica.test.ts`, `admin-casas.test.ts`, `admin-fotos.test.ts`, `admin-precos.test.ts`, `vitrine.test.ts` — DynamoDB Local via Docker Compose, cada arquivo com seu próprio nome de tabela (`TABELA`) para rodar em paralelo sem colidir |
 
 **Ainda não construído:** `lib/ses.ts`, `lib/ssm.ts`, `lib/ical.ts`,
-`lib/log.ts`; as rotas `GET /api/casas`, `GET /api/casas/{slug}`; as outras
+`lib/log.ts`; as outras
 três rotas de UC-A03 (ordem, edição, exclusão de foto) e a limpeza das fotos
 no S3 quando uma casa é excluída (hoje ficam órfãs); de UC-A04, o histórico
 (listar/restaurar), "Reajustar em %" e "Copiar de outra casa"; UC-A05
@@ -536,6 +539,42 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     `avisos` na leitura — nunca guardados, para não envelhecerem.
     `reservasFuturasAfetadas` é `0` fixo até existir reserva (mesmo critério de
     `reservasAtivas`).
+58. **Markdown→HTML com `markdown-it` (`html: false`) + `sanitize-html`.** O
+    UC e o ADR-007 pedem "converter e sanitizar com allowlist" sem nomear
+    biblioteca; a escolha é de implementação e reversível (um arquivo,
+    `lib/markdown.ts`). `html: false` faz HTML cru do admin virar texto
+    escapado; a allowlist (`p br strong em ul ol li h2 h3 h4 blockquote hr a`,
+    só `href`/`rel`/`target`, esquemas `http https mailto tel`) é a segunda
+    camada. `h1` fica de fora (a página já tem o seu) e imagens também (só as
+    fotos da casa entram, e a CSP só aceita imagem do próprio domínio). A
+    segunda camada é testada **isolada** — com `html: false` a primeira já
+    neutraliza quase tudo, e um teste só do fluxo completo nunca provaria que o
+    sanitizador funciona.
+59. **A resposta pública é montada campo a campo, nunca copiando a `Casa` e
+    apagando o que é privado.** Um campo novo na `Casa` continua privado até
+    alguém decidir expô-lo (há um teste que injeta um campo extra para provar
+    isso). `lat`/`lng` ficam de fora junto com `enderecoCompleto`: coordenadas
+    são o mesmo endereço em outro formato (RN8). Risco que **não** é coberto
+    por código: um `mapaEmbedUrl` com `bbox` apertado também localiza a casa — é
+    escolha do admin ao cadastrar o mapa.
+60. **`diariaMinimaCentavos` ignora a diária de fim de semana quando
+    `diasFimDeSemana` está vazio** — nesse caso ela nunca é cobrada
+    (`calcularCotacao`), e contá-la faria o "a partir de" prometer um preço que
+    nenhuma noite tem. Achado relacionado, **não corrigido**: `validarConfigPrecos`
+    aceita `diariaFimDeSemanaCentavos: 0` com dias de fim de semana definidos, e
+    a cotação cobraria R$ 0,00 nessas noites. Provável erro de cadastro; merece
+    ser um erro de validação (decisão do UC-A04, não desta entrega).
+61. **404 único para slug inexistente, `RASCUNHO` e `INATIVA`** (E1, E2): mesmo
+    corpo e mesmos cabeçalhos, para a resposta não revelar que uma casa fora do ar
+    existe. Slug fora do formato (`ehSlugValido`, que inclui o tamanho) nem chega
+    ao banco. O teste que provou a falta do limite de tamanho: um slug de 200
+    caracteres passava no `SLUG_REGEX` e ia ao `GetItem`.
+62. **`BatchGetItem` pede `dynamodb:BatchGetItem` na IAM da `api-publica`**, e
+    nenhum teste local acusaria a falta (mesma classe de erro do `403` do S3, entrega
+    27). O `seguranca.test.ts` agora afirma que a role pública tem
+    `GetItem`/`BatchGetItem`/`Query` e **nenhuma** ação de escrita nem `Scan`.
+    A listagem lê todas as casas pelo `GSI1` e filtra `ATIVA` em código — com
+    poucas casas por fazenda, um `FilterExpression` não leria menos.
 
 ---
 
@@ -561,6 +600,13 @@ Nada bloqueando — apenas decisões que valem uma segunda cabeça antes de cont
   gerado estaticamente a partir de `_dados/*.json`. Precisam ser revisados para
   refletir a API viva antes de `site/` nascer, senão quem implementar o
   frontend parte de um desenho que já não é o decidido.
+- **UC-P01: as duas rotas de dados estão prontas** (entrega 29). O "Contrato
+  técnico" do próprio UC-P01 continua descrevendo o site estático
+  (`_dados/*.json`) — débito de documentação já listado acima, agora mais
+  urgente, porque `site/` é o próximo consumidor.
+- **Cache da vitrine:** as rotas respondem `Cache-Control: public, max-age=300`,
+  mas o CloudFront ainda não existe. Quando nascer, decidir se vale invalidar
+  `/api/casas*` ao publicar (UC-A14) ou aceitar até 5 minutos de defasagem.
 - **UC-A02 (CRUD de casas) está completo.** Criação, edição, ativação,
   leitura e exclusão prontas (entregas 17-21).
 - **UC-A04 (preços): as três rotas do contrato estão prontas** (entrega 28).
