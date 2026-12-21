@@ -23,7 +23,14 @@
 import { z } from "zod";
 
 import { comodidadeSchema } from "../comodidades";
-import { ESTADOS_CASA, SLUG_REGEX, ehUrlDeMapaPermitida, tipoCamaSchema } from "../dominio/casas";
+import {
+  ESTADOS_CASA,
+  SLUG_REGEX,
+  SLUG_TAMANHO_MAXIMO,
+  SLUG_TAMANHO_MINIMO,
+  ehUrlDeMapaPermitida,
+  tipoCamaSchema,
+} from "../dominio/casas";
 import { ulidSchema } from "./comum";
 
 export const statusCasaSchema = z.enum(ESTADOS_CASA);
@@ -76,7 +83,7 @@ export const localizacaoSchema = z.object({
 export const casaEntradaSchema = z
   .object({
     nome: z.string().min(3).max(80),
-    slug: z.string().min(3).max(60).regex(SLUG_REGEX, {
+    slug: z.string().min(SLUG_TAMANHO_MINIMO).max(SLUG_TAMANHO_MAXIMO).regex(SLUG_REGEX, {
       message: "Use apenas letras minúsculas, números e hífen (ex.: casa-do-lago).",
     }),
     resumo: z.string().min(20).max(200),

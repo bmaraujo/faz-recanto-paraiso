@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   type FotoParaCompletude,
   SLUG_REGEX,
+  SLUG_TAMANHO_MAXIMO,
+  ehSlugValido,
   avaliarCompletudeParaAtivar,
   construirChaveFoto,
   ehEdicaoDeSlugPermitida,
@@ -210,5 +212,26 @@ describe("construirChaveFoto (UC-A03, RN11)", () => {
     const primeira = construirChaveFoto("c", "f", "image/webp", "111111");
     const segunda = construirChaveFoto("c", "f", "image/webp", "222222");
     expect(primeira).not.toBe(segunda);
+  });
+});
+
+describe("ehSlugValido (porteiro da leitura por slug)", () => {
+  it.each(["casa-do-lago", "abc", "casa-1", "a".repeat(SLUG_TAMANHO_MAXIMO)])("aceita %s", (slug) => {
+    expect(ehSlugValido(slug)).toBe(true);
+  });
+
+  it.each([
+    ["maiúscula", "Casa-do-lago"],
+    ["underscore", "casa_do_lago"],
+    ["espaço", "casa do lago"],
+    ["hífen no começo", "-casa"],
+    ["hífen no fim", "casa-"],
+    ["hífen duplo", "casa--lago"],
+    ["curto demais", "ab"],
+    ["vazio", ""],
+    ["acima do máximo", "a".repeat(SLUG_TAMANHO_MAXIMO + 1)],
+    ["travessia de caminho", "../admin"],
+  ])("recusa %s", (_nome, slug) => {
+    expect(ehSlugValido(slug)).toBe(false);
   });
 });
