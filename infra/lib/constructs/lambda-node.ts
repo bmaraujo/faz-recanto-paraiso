@@ -31,7 +31,8 @@ export interface PropsLambdaNode {
   readonly diretorioDist: string;
   readonly memoriaMb: number;
   readonly timeout: cdk.Duration;
-  readonly concorrenciaReservada: number;
+  /** `undefined` = sem reserva (ver `ConcorrenciaReservada` em config/tipos.ts). */
+  readonly concorrenciaReservada?: number;
   readonly retencaoLogDias: number;
   readonly environment: Record<string, string>;
 }

@@ -22,5 +22,11 @@ await build({
   outExtension: { ".js": ".mjs" },
   sourcemap: true,
   minify: true,
+  // Dependencias CommonJS do AWS SDK fazem require("node:https") e afins. Num
+  // bundle ESM `require` nao existe e a Lambda morre na inicializacao (502);
+  // so aparece no bundle real, nunca nos testes, que rodam o TypeScript direto.
+  banner: {
+    js: 'import { createRequire as __criarRequire } from "node:module"; const require = __criarRequire(import.meta.url);',
+  },
   logLevel: "info",
 });

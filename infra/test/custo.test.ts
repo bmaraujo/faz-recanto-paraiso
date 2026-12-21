@@ -3,9 +3,10 @@
  * Gateway, ALB, RDS, EC2, WAF ou Secrets Manager no template." A forma mais
  * eficaz de defender a meta de custo: falha o build, não a fatura.
  */
-import { Template } from "aws-cdk-lib/assertions";
+import { Match, Template } from "aws-cdk-lib/assertions";
 import { describe, it } from "vitest";
 
+import { carregarConfig } from "../config/index.js";
 import { sintetizar } from "./apoio.js";
 
 const TIPOS_PROIBIDOS = [
@@ -34,15 +35,22 @@ describe.each(["dev", "prod"] as const)("stage %s", (stage) => {
     });
   });
 
-  it("as Lambdas têm concorrência reservada (teto de custo contra tráfego anormal)", () => {
+  // A conta atual tem limite de 10 execuções e a AWS proíbe reservar qualquer
+  // uma (ver `ConcorrenciaReservada`): o teste segue o que a config declara.
+  it("a concorrência reservada das Lambdas segue a config do stage", () => {
     const template = Template.fromStack(backend);
+    const reserva = carregarConfig(stage).concorrenciaReservada;
+    const esperado = (valor: number | undefined) =>
+      valor === undefined
+        ? { ReservedConcurrentExecutions: Match.absent() }
+        : { ReservedConcurrentExecutions: valor };
     template.hasResourceProperties("AWS::Lambda::Function", {
       Handler: "api-publica.handler",
-      ReservedConcurrentExecutions: 5,
+      ...esperado(reserva?.apiPublica),
     });
     template.hasResourceProperties("AWS::Lambda::Function", {
       Handler: "api-admin.handler",
-      ReservedConcurrentExecutions: 2,
+      ...esperado(reserva?.apiAdmin),
     });
   });
 

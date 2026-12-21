@@ -58,7 +58,7 @@ export class StackBackend extends cdk.Stack {
       diretorioDist: DIRETORIO_DIST_BACKEND,
       memoriaMb: 256,
       timeout: cdk.Duration.seconds(10),
-      concorrenciaReservada: 5,
+      concorrenciaReservada: config.concorrenciaReservada?.apiPublica,
       retencaoLogDias: config.retencaoLogDias,
       environment: { STAGE: config.stage, TABELA: tabela.tableName },
     });
@@ -72,7 +72,7 @@ export class StackBackend extends cdk.Stack {
       diretorioDist: DIRETORIO_DIST_BACKEND,
       memoriaMb: 512,
       timeout: cdk.Duration.seconds(15),
-      concorrenciaReservada: 2,
+      concorrenciaReservada: config.concorrenciaReservada?.apiAdmin,
       retencaoLogDias: config.retencaoLogDias,
       environment: {
         STAGE: config.stage,
