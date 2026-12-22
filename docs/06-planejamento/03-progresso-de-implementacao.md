@@ -48,7 +48,8 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 26 | 2026-10-20 | 1 | UC-A03 | `POST /api/admin/casas/{casaId}/fotos` — registro com verificação real (RN13 magic number, RN14 dimensões via `image-size`); `domain/fotos.ts` nasce (pura, zero mock); `lib/s3.ts` ganha `obterMetadadosObjeto`/`lerInicioObjeto`/`apagarObjeto`; `lib/db.ts#registrarFoto` fecha a corrida do limite de 40 fotos com `size(fotos) < :limite` na própria condição da escrita (RN1); `registrarFotoSchema` em `schemas/casa.ts` | `7468f87` |
 | 27 | 2026-12-18 | 0 | — | **Primeiro `cdk deploy` de `dev` (conta `627010764306`, `sa-east-1`)** + dois bugs que só existiam no ambiente real: o bundle ESM das Lambdas quebrava ao iniciar (502 em tudo — dependências CommonJS do AWS SDK pedem `require`; banner `createRequire` em `esbuild.config.mjs`) e registrar foto de chave inexistente dava 502 (o S3 devolve 403, não 404, sem `s3:ListBucket`; `lib/s3.ts` trata 403 como objeto inexistente). `concorrenciaReservada` vira opcional por stage (conta nova tem limite de 10 execuções e a AWS proíbe reservar). `deploy`/`synth`/`diff` passam a fazer o build do backend antes | `95d1f75`, `de40405` |
 | 28 | 2026-12-18 | 1 | UC-A04 | `GET`/`PUT .../precos` e `POST .../precos/validar`; `lib/db.ts` ganha `obterPrecosArmazenados`/`salvarPrecos` (transação: preços + snapshot do histórico + `publicacaoPendente`)/`apagarHistoricoPrecos`; teto de sanidade de R$ 100.000,00 (`LIMITE_VALOR_CENTAVOS`); `precosEdicaoSchema`/`validarPrecosSchema`; contagens do schema de preços passam a aceitar 0 (para o `422` do UC, não um `400`). Também fecha a cobertura de `domain/fotos.ts`, que estava abaixo de 95% desde a entrega 26 | `77e5a87` |
-| 29 | 2026-12-21 | 1 | UC-P01 | `GET /api/casas` e `GET /api/casas/{slug}` — a vitrine pública. `shared/dominio/vitrine.ts` (projeção por allowlist, `calcularDiariaMinima`, `ordenarCasasParaVitrine`, tipos de resposta reaproveitáveis pelo site); `lib/markdown.ts` (`markdown-it` + `sanitize-html`); `lib/db.ts` ganha `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (`BatchGetItem`, sem N+1); `ehSlugValido` + constantes de tamanho do slug; `stack-backend` ganha `dynamodb:BatchGetItem` na `api-publica` | _pendente_ |
+| 29 | 2026-12-21 | 1 | UC-P01 | `GET /api/casas` e `GET /api/casas/{slug}` — a vitrine pública. `shared/dominio/vitrine.ts` (projeção por allowlist, `calcularDiariaMinima`, `ordenarCasasParaVitrine`, tipos de resposta reaproveitáveis pelo site); `lib/markdown.ts` (`markdown-it` + `sanitize-html`); `lib/db.ts` ganha `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (`BatchGetItem`, sem N+1); `ehSlugValido` + constantes de tamanho do slug; `stack-backend` ganha `dynamodb:BatchGetItem` na `api-publica` | `8702913`, `f1ab907`, `cd4f4f0` |
+| 30 | 2026-12-21 | 1 | UC-A03 | Gestão da galeria: `PUT .../fotos/ordem`, `PUT .../fotos/{fotoId}` (texto alternativo, legenda, principal) e `DELETE .../fotos/{fotoId}`. `domain/galeria.ts` nasce (`reordenarFotos`, `editarFoto`, `excluirFoto` — puras); `lib/db.ts#substituirFotos` (versão otimista); `ordemFotosSchema`/`editarFotoSchema`. Excluir uma casa passa a apagar as fotos dela do S3 (fecha a pendência das fotos órfãs). UC-A03 fica completo no backend | _pendente_ |
 
 **Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
 As entregas 27, 28 e 29 estão em branches próprias, empilhadas (28 nasce de
@@ -61,7 +62,7 @@ admin criado fora do código (decisão 50).
 
 ## O que existe hoje, por pacote
 
-### `packages/shared/` — 263 testes, 100% de cobertura em `dominio/`
+### `packages/shared/` — 272 testes, 100% de cobertura em `dominio/`
 
 | Módulo | Conteúdo |
 |---|---|
@@ -77,30 +78,29 @@ admin criado fora do código (decisão 50).
 **Ainda não construído:** telefone (E.164) e mascaramento de e-mail — propositalmente
 adiado para a Fase 2, quando UC-A13/UC-P04/UC-P05 precisarem deles de verdade.
 
-### `backend/` — 201 testes de unidade + 65 de integração (DynamoDB Local)
+### `backend/` — 253 testes de unidade + 75 de integração (DynamoDB Local)
 
 | Módulo | Conteúdo |
 |---|---|
 | `handlers/api-publica.ts` | `GET /api/saude`, `GET /api/casas`, `GET /api/casas/{slug}` (UC-P01), `GET /api/casas/{id}/disponibilidade`, `POST /api/cotacao`, `GET /api/config-publica` |
-| `handlers/api-admin.ts` | CRUD completo de casas (UC-A02): `POST`/`PUT`/`GET`/`DELETE /api/admin/casas{,/{casaId}}`, `POST .../{casaId}/status`; `POST .../{casaId}/fotos/upload` e `POST .../{casaId}/fotos` (UC-A03, presigned POST + registro); `GET`/`PUT .../{casaId}/precos` e `POST .../{casaId}/precos/validar` (UC-A04) — `exigirAdmin` é chamado antes de qualquer roteamento (RN8) |
+| `handlers/api-admin.ts` | CRUD completo de casas (UC-A02): `POST`/`PUT`/`GET`/`DELETE /api/admin/casas{,/{casaId}}`, `POST .../{casaId}/status`; `POST .../{casaId}/fotos/upload`, `POST .../{casaId}/fotos`, `PUT .../fotos/ordem`, `PUT`/`DELETE .../fotos/{fotoId}` (UC-A03, completo); `GET`/`PUT .../{casaId}/precos` e `POST .../{casaId}/precos/validar` (UC-A04) — `exigirAdmin` é chamado antes de qualquer roteamento (RN8) |
 | `domain/casas.ts`, `domain/precos.ts`, `domain/datas.ts` | Reexportam de `@recanto/shared` — nunca duplicam lógica |
 | `domain/fotos.ts` | **Não** é reexport (UC-A03 é só do backend): `detectarTipoPorMagicNumber` (RN13) e `extrairDimensoes` (RN14, via `image-size`) — puras, testadas com buffers reais, zero mock |
-| `lib/db.ts` | Cliente DynamoDB (singleton de módulo), builders de chave, `obterStatusCasa`, `obterCasa`/`listarCasas`/`atualizarCasa`/`alterarStatusCasa`/`excluirCasa`/`existeOcupacaoFutura` (UC-A02, valida forma com `casaArmazenadaSchema`), `obterConfigPrecos` (valida forma com `configPrecosSchema`), `obterConfigGeral` (item completo, com padrão por campo), `consultarOcupacoes` (paginada), `criarCasa` (`TransactWriteItems` com unicidade de slug, RN3), `registrarFoto` (UC-A03: `size(fotos) < :limite` na condição da escrita fecha a corrida do limite de 40, RN1), `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (UC-P01: `BatchGetItem` em lotes de 100, com retentativa de `UnprocessedKeys`), `obterPrecosArmazenados`/`salvarPrecos`/`apagarHistoricoPrecos` (UC-A04: transação preços + histórico + `publicacaoPendente`, versão otimista, histórico podado em 5) |
+| `lib/db.ts` | Cliente DynamoDB (singleton de módulo), builders de chave, `obterStatusCasa`, `obterCasa`/`listarCasas`/`atualizarCasa`/`alterarStatusCasa`/`excluirCasa`/`existeOcupacaoFutura` (UC-A02, valida forma com `casaArmazenadaSchema`), `obterConfigPrecos` (valida forma com `configPrecosSchema`), `obterConfigGeral` (item completo, com padrão por campo), `consultarOcupacoes` (paginada), `criarCasa` (`TransactWriteItems` com unicidade de slug, RN3), `registrarFoto` (UC-A03: `size(fotos) < :limite` na condição da escrita fecha a corrida do limite de 40, RN1), `substituirFotos` (UC-A03: reordenar/editar/excluir, só com a condição de versão), `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (UC-P01: `BatchGetItem` em lotes de 100, com retentativa de `UnprocessedKeys`), `obterPrecosArmazenados`/`salvarPrecos`/`apagarHistoricoPrecos` (UC-A04: transação preços + histórico + `publicacaoPendente`, versão otimista, histórico podado em 5) |
+| `domain/galeria.ts` | UC-A03 (a rota repete a operação em conflito de versão, `alterarGaleria`): `reordenarFotos` (permutação exata, ordens de 10 em 10 — RN15), `editarFoto` (principal exclusiva — RN7), `excluirFoto` (promove a primeira da ordem — RN9). Puras, não mutam o array recebido |
 | `lib/markdown.ts` | `renderizarMarkdownSeguro` (UC-P01; depois, e-mails — ADR-007): `markdown-it` com `html: false` + `sanitize-html` com allowlist de tags/atributos/esquemas. `sanitizarHtml` é exportado separado para a camada 2 ser testada sozinha |
 | `lib/s3.ts` | Cliente S3 (singleton de módulo): `criarPresignedPostFoto`, `obterMetadadosObjeto` (`HeadObject`), `lerInicioObjeto` (`GetObject` com `Range`, 64 KiB), `apagarObjeto` (UC-A03) — coberto só por teste de integração, mesma convenção de `lib/db.ts` |
 | `lib/config.ts`, `lib/http.ts` | Leitura de ambiente (`STAGE`/`VERSAO`), envelope de resposta/erro do contrato, `decodificarCorpo` (compartilhado por toda rota que recebe JSON) |
 | `lib/auth.ts` (`exigirAdmin`, `criarVerificadorAdmin`) + `lib/erros.ts` (`ErroHttp`) | Verificação do JWT do Cognito (UC-A01) — `aws-jwt-verify`. Consumida por `handlers/api-admin.ts` |
-| `test/integracao/` | `disponibilidade.test.ts`, `cotacao.test.ts`, `config-publica.test.ts`, `admin-casas.test.ts`, `admin-fotos.test.ts`, `admin-precos.test.ts`, `vitrine.test.ts` — DynamoDB Local via Docker Compose, cada arquivo com seu próprio nome de tabela (`TABELA`) para rodar em paralelo sem colidir |
+| `test/integracao/` | `disponibilidade.test.ts`, `cotacao.test.ts`, `config-publica.test.ts`, `admin-casas.test.ts`, `admin-fotos.test.ts`, `admin-precos.test.ts`, `admin-galeria.test.ts`, `vitrine.test.ts` — DynamoDB Local via Docker Compose, cada arquivo com seu próprio nome de tabela (`TABELA`) para rodar em paralelo sem colidir |
 
 **Ainda não construído:** `lib/ses.ts`, `lib/ssm.ts`, `lib/ical.ts`,
-`lib/log.ts`; as outras
-três rotas de UC-A03 (ordem, edição, exclusão de foto) e a limpeza das fotos
-no S3 quando uma casa é excluída (hoje ficam órfãs); de UC-A04, o histórico
+`lib/log.ts`; de UC-A04, o histórico
 (listar/restaurar), "Reajustar em %" e "Copiar de outra casa"; UC-A05
 (bloqueios); `cron-diario.ts`, `cron-ical.ts`, `publicar-conteudo.ts`;
 `templates/`. UC-A02 (CRUD de casas) está completo.
 
-### `infra/` — 48 testes (`aws-cdk-lib/assertions`), `dev` deployado
+### `infra/` — 50 testes (`aws-cdk-lib/assertions`), `dev` deployado
 
 | Stack | Conteúdo |
 |---|---|
@@ -575,6 +575,32 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     `GetItem`/`BatchGetItem`/`Query` e **nenhuma** ação de escrita nem `Scan`.
     A listagem lê todas as casas pelo `GSI1` e filtra `ATIVA` em código — com
     poucas casas por fazenda, um `FilterExpression` não leria menos.
+63. **Gestão da galeria grava o array de fotos inteiro, com versão otimista**
+    (`substituirFotos`), e tenta de novo em conflito (`alterarGaleria`, no handler).
+    A condição de `versao` protege gravações concorrentes dentro do servidor: sem
+    ela, duas se sobrescreveriam e a segunda poderia reviver uma foto cujo objeto o
+    S3 já apagou. **Não detecta aba desatualizada** — o cliente não envia a versão
+    que viu; quem cobre esse caso são as validações do domínio (lista de ordem
+    desatualizada → `400`, foto excluída → `404`). O retry (3 tentativas, relendo a
+    casa) existe porque o admin salva um campo por vez ao sair do foco (A5): dois
+    `PUT` seguidos da mesma aba disputam a mesma versão, e sem retry o segundo
+    levaria `409` sem motivo. Reaplicar é seguro porque `domain/galeria.ts` é puro.
+    Dois testes falham de verdade quando a proteção é retirada (condição de versão
+    removida; tentativas = 1), conferido por mutação. As três rotas respondem com
+    a galeria inteira (`{ fotos }`), porque excluir a principal promove outra.
+64. **Excluir foto: banco primeiro, S3 depois** (E10). Se o S3 falhar sobra um
+    objeto órfão que nada referencia (frações de centavo); na ordem inversa, uma
+    falha do banco deixaria a casa apontando para um arquivo inexistente e a
+    vitrine mostraria imagem quebrada. O mesmo vale para excluir a casa: o item sai
+    primeiro e as fotos são apagadas do S3 em melhor esforço.
+65. **`principal: false` na foto principal é aceito** e deixa a casa sem
+    principal. O UC não proíbe (RN7 diz "no máximo uma"), a vitrine já abre a
+    galeria pela primeira da ordem, e `faltandoParaAtivar` volta a exigir uma
+    principal para ativar. Recusar com um erro novo criaria um código fora do
+    contrato do UC.
+66. **`fotoId` da URL fora do formato ULID dá o mesmo `404` de foto inexistente**,
+    sem ir ao banco. `PUT .../fotos/upload` não vira edição de foto por acidente:
+    "upload" não é ULID.
 
 ---
 
@@ -586,8 +612,13 @@ Nada bloqueando — apenas decisões que valem uma segunda cabeça antes de cont
   Quotas, `sa-east-1`). A conta nasceu com limite 10, o que impede qualquer
   reserva de concorrência (decisão 51). Não bloqueia nada hoje; quando subir,
   preencher `concorrenciaReservada` em `config/dev.ts`/`config/prod.ts`.
-- **Excluir uma casa deixa as fotos órfãs no S3** (visto no teste manual de
-  `dev`). Entra junto com a rota de excluir foto de UC-A03.
+- **Objeto órfão no S3 após falha de exclusão** (revisão do PR #22). A exclusão
+  do S3 é em melhor esforço e não há reconciliação: um objeto cuja exclusão falhou
+  continua alcançável pela URL, sob o prefixo de mídia público. Hoje não há
+  registro de qual chave falhou (ainda não existe `lib/log.ts`). Caminhos
+  possíveis: regra de ciclo de vida do bucket para chaves sem referência, ou um
+  job periódico que compare o bucket com as fotos das casas. Fica para quando o
+  logger existir.
 - **Teste de fumaça do bundle.** Os dois bugs da entrega 27 só apareciam no
   ambiente real — os testes rodam o TypeScript, não o `dist/`. Vale um teste
   que importe `backend/dist/handlers/*.mjs`.

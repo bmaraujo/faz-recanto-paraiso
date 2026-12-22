@@ -26,6 +26,7 @@ const {
   excluirCasa,
   existeOcupacaoFutura,
   registrarFoto,
+  substituirFotos,
   criarPresignedPostFoto,
   obterMetadadosObjeto,
   lerInicioObjeto,
@@ -66,6 +67,16 @@ const {
         atualizadoPor: string,
       ) => Promise<void>
     >(),
+  substituirFotos:
+    vi.fn<
+      (
+        casaId: string,
+        fotos: Foto[],
+        versaoAnterior: number,
+        agora: string,
+        atualizadoPor: string,
+      ) => Promise<void>
+    >(),
   criarPresignedPostFoto: vi.fn<(chave: string, contentType: string, agora: Date) => Promise<unknown>>(),
   obterMetadadosObjeto: vi.fn<(chave: string) => Promise<MetadadosObjeto | undefined>>(),
   lerInicioObjeto: vi.fn<(chave: string) => Promise<Buffer>>(),
@@ -88,6 +99,7 @@ vi.mock("../../../src/lib/db", () => ({
   excluirCasa,
   existeOcupacaoFutura,
   registrarFoto,
+  substituirFotos,
 }));
 vi.mock("../../../src/lib/s3", () => ({
   criarPresignedPostFoto,
@@ -254,6 +266,7 @@ beforeEach(() => {
   excluirCasa.mockReset();
   existeOcupacaoFutura.mockReset();
   registrarFoto.mockReset();
+  substituirFotos.mockReset();
   criarPresignedPostFoto.mockReset();
   obterMetadadosObjeto.mockReset();
   lerInicioObjeto.mockReset();
@@ -275,6 +288,7 @@ beforeEach(() => {
   excluirCasa.mockResolvedValue(undefined);
   existeOcupacaoFutura.mockResolvedValue(false);
   registrarFoto.mockResolvedValue(undefined);
+  substituirFotos.mockResolvedValue(undefined);
   criarPresignedPostFoto.mockResolvedValue(PRESIGNED_RESULTADO);
   obterMetadadosObjeto.mockResolvedValue(METADADOS_WEBP_VALIDOS);
   lerInicioObjeto.mockResolvedValue(construirWebp(1600, 1067));
@@ -652,6 +666,39 @@ describe("DELETE /api/admin/casas/{casaId} (UC-A02, RN14)", () => {
     expect(JSON.parse(resposta.body as string)).toEqual({ casaId: CASA_ID });
   });
 
+  it("apaga do S3 as fotos da casa excluída (sem isso ficariam órfãs para sempre)", async () => {
+    obterCasa.mockResolvedValue({
+      ...CASA_EXISTENTE,
+      fotos: [foto(1, 10, true), foto(2, 20)],
+    });
+
+    const resposta = await handler(eventoDelete(CASA_ID));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(apagarObjeto).toHaveBeenCalledTimes(2);
+    expect(apagarObjeto).toHaveBeenCalledWith(foto(1, 10).chave);
+    expect(apagarObjeto).toHaveBeenCalledWith(foto(2, 20).chave);
+  });
+
+  it("falha do S3 ao apagar as fotos não desfaz a exclusão da casa (best-effort)", async () => {
+    obterCasa.mockResolvedValue({ ...CASA_EXISTENTE, fotos: [foto(1, 10, true)] });
+    apagarObjeto.mockRejectedValue(new Error("S3 fora do ar"));
+
+    const resposta = await handler(eventoDelete(CASA_ID));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(excluirCasa).toHaveBeenCalled();
+  });
+
+  it("não toca no S3 quando a exclusão da casa é recusada (RN14)", async () => {
+    obterCasa.mockResolvedValue({ ...CASA_EXISTENTE, fotos: [foto(1, 10, true)] });
+    existeOcupacaoFutura.mockResolvedValue(true);
+
+    await handler(eventoDelete(CASA_ID));
+
+    expect(apagarObjeto).not.toHaveBeenCalled();
+  });
+
   it("15. exclui casa com reserva confirmada → 409 CASA_COM_RESERVAS, sem apagar", async () => {
     existeOcupacaoFutura.mockResolvedValue(true);
 
@@ -976,6 +1023,447 @@ type CasoDePrecos = [string, Partial<ConfigPrecos>, string];
 function codigosDe(corpo: { erros?: Array<{ codigo: string }>; avisos?: Array<{ codigo: string }> }, lista: "erros" | "avisos") {
   return (corpo[lista] ?? []).map((problema) => problema.codigo);
 }
+
+/** `fotoId` válido como ULID (26 caracteres, alfabeto de Crockford) a partir de um número. */
+function idFoto(n: number): string {
+  return `01HQFT${String(n).padStart(20, "0")}`;
+}
+
+function foto(n: number, ordem: number, principal = false): Foto {
+  return {
+    fotoId: idFoto(n),
+    chave: `midia/casas/${CASA_ID}/${idFoto(n)}-a3f9c1.webp`,
+    largura: 1600,
+    altura: 1067,
+    bytes: 100_000,
+    legenda: `Legenda ${n}`,
+    textoAlternativo: `Alt ${n}`,
+    ordem,
+    principal,
+    enviadaEm: "2026-10-11T18:04:00-03:00",
+  };
+}
+
+function eventoFoto(metodo: string, caminho: string, corpo?: unknown): APIGatewayProxyEventV2 {
+  return criarEvento(metodo, caminho, {
+    headers: { authorization: "Bearer token-de-teste" },
+    ...(corpo === undefined
+      ? {}
+      : { body: typeof corpo === "string" ? corpo : JSON.stringify(corpo) }),
+  });
+}
+
+const CASA_COM_FOTOS: Casa = {
+  ...CASA_EXISTENTE,
+  fotos: [foto(1, 10, true), foto(2, 20), foto(3, 30)],
+};
+
+describe("PUT /api/admin/casas/{casaId}/fotos/ordem (UC-A03, A3)", () => {
+  const rota = `/api/admin/casas/${CASA_ID}/fotos/ordem`;
+
+  beforeEach(() => {
+    obterCasa.mockResolvedValue(CASA_COM_FOTOS);
+  });
+
+  it("grava a nova ordem de uma vez, com ordens de 10 em 10 (RN15), e devolve a galeria", async () => {
+    const nova = [idFoto(3), idFoto(1), idFoto(2)];
+
+    const resposta = await handler(eventoFoto("PUT", rota, { ordem: nova }));
+
+    expect(resposta.statusCode).toBe(200);
+    const { fotos } = JSON.parse(resposta.body as string) as { fotos: Foto[] };
+    expect(fotos.map((f) => [f.fotoId, f.ordem])).toEqual([
+      [idFoto(3), 10],
+      [idFoto(1), 20],
+      [idFoto(2), 30],
+    ]);
+    expect(substituirFotos).toHaveBeenCalledWith(
+      CASA_ID,
+      fotos,
+      CASA_COM_FOTOS.versao,
+      expect.any(String),
+      ADMIN.sub,
+    );
+    expect(substituirFotos).toHaveBeenCalledTimes(1);
+  });
+
+  it("lista que omite uma foto → 400, sem gravar (não pode apagar foto em silêncio)", async () => {
+    const resposta = await handler(eventoFoto("PUT", rota, { ordem: [idFoto(1), idFoto(2)] }));
+
+    expect(resposta.statusCode).toBe(400);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({ erro: "ENTRADA_INVALIDA" });
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+
+  it("lista com id repetido → 400", async () => {
+    const resposta = await handler(
+      eventoFoto("PUT", rota, { ordem: [idFoto(1), idFoto(1), idFoto(2)] }),
+    );
+
+    expect(resposta.statusCode).toBe(400);
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+
+  it("lista com id de foto de outra casa → 400", async () => {
+    const resposta = await handler(
+      eventoFoto("PUT", rota, { ordem: [idFoto(1), idFoto(2), idFoto(99)] }),
+    );
+
+    expect(resposta.statusCode).toBe(400);
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+
+  it("corpo sem `ordem`, ids que não são ULID ou mais de 40 itens → 400 antes de ler o banco", async () => {
+    for (const corpo of [
+      {},
+      { ordem: "x" },
+      { ordem: ["não-é-ulid"] },
+      { ordem: Array.from({ length: 41 }, (_, n) => idFoto(n)) },
+    ]) {
+      const resposta = await handler(eventoFoto("PUT", rota, corpo));
+      expect(resposta.statusCode).toBe(400);
+    }
+    expect(obterCasa).not.toHaveBeenCalled();
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+
+  it("casa inexistente → 404", async () => {
+    obterCasa.mockResolvedValue(undefined);
+
+    const resposta = await handler(eventoFoto("PUT", rota, { ordem: [] }));
+
+    expect(resposta.statusCode).toBe(404);
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+
+  it("conflito de versão vindo do banco vira 409", async () => {
+    substituirFotos.mockRejectedValue(new ErroHttp(409, "CONFLITO_VERSAO", "Recarregue."));
+
+    const resposta = await handler(
+      eventoFoto("PUT", rota, { ordem: [idFoto(1), idFoto(2), idFoto(3)] }),
+    );
+
+    expect(resposta.statusCode).toBe(409);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({ erro: "CONFLITO_VERSAO" });
+  });
+
+  it("GET/POST na mesma rota não reordenam (só PUT)", async () => {
+    const resposta = await handler(eventoFoto("POST", rota, { ordem: [] }));
+
+    expect(resposta.statusCode).toBe(404);
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+});
+
+describe("PUT /api/admin/casas/{casaId}/fotos/{fotoId} (UC-A03, A4/A5)", () => {
+  const rota = (n: number): string => `/api/admin/casas/${CASA_ID}/fotos/${idFoto(n)}`;
+
+  beforeEach(() => {
+    obterCasa.mockResolvedValue(CASA_COM_FOTOS);
+  });
+
+  it("altera texto alternativo e legenda, preservando o resto", async () => {
+    const resposta = await handler(
+      eventoFoto("PUT", rota(2), { textoAlternativo: "Varanda ao entardecer", legenda: "" }),
+    );
+
+    expect(resposta.statusCode).toBe(200);
+    const { fotos } = JSON.parse(resposta.body as string) as { fotos: Foto[] };
+    expect(fotos.find((f) => f.fotoId === idFoto(2))).toEqual({
+      ...foto(2, 20),
+      textoAlternativo: "Varanda ao entardecer",
+      legenda: "",
+    });
+    expect(fotos.find((f) => f.fotoId === idFoto(1))).toEqual(foto(1, 10, true));
+    expect(substituirFotos).toHaveBeenCalledWith(
+      CASA_ID,
+      fotos,
+      CASA_COM_FOTOS.versao,
+      expect.any(String),
+      ADMIN.sub,
+    );
+  });
+
+  it("marcar principal desmarca a anterior na MESMA escrita (RN7)", async () => {
+    const resposta = await handler(eventoFoto("PUT", rota(3), { principal: true }));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(substituirFotos).toHaveBeenCalledTimes(1);
+    const gravadas = substituirFotos.mock.calls[0]?.[1] as Foto[];
+    expect(gravadas.filter((f) => f.principal).map((f) => f.fotoId)).toEqual([idFoto(3)]);
+  });
+
+  it("texto alternativo vazio → 400 (RN5, E7)", async () => {
+    const resposta = await handler(eventoFoto("PUT", rota(1), { textoAlternativo: "" }));
+
+    expect(resposta.statusCode).toBe(400);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({
+      erro: "ENTRADA_INVALIDA",
+      detalhes: { campos: ["textoAlternativo"] },
+    });
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+
+  it("corpo vazio ou com campos desconhecidos apenas → 400 (nada a alterar)", async () => {
+    for (const corpo of [{}, { chave: "midia/casas/outra/x.webp" }]) {
+      const resposta = await handler(eventoFoto("PUT", rota(1), corpo));
+      expect(resposta.statusCode).toBe(400);
+    }
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+
+  it("não deixa alterar `chave` nem `fotoId` por esta rota (campos extras são ignorados)", async () => {
+    const resposta = await handler(
+      eventoFoto("PUT", rota(1), {
+        legenda: "Nova",
+        chave: "midia/casas/OUTRA/x.webp",
+        fotoId: idFoto(99),
+      }),
+    );
+
+    expect(resposta.statusCode).toBe(200);
+    const gravadas = substituirFotos.mock.calls[0]?.[1] as Foto[];
+    expect(gravadas[0]?.chave).toBe(foto(1, 10).chave);
+    expect(gravadas[0]?.fotoId).toBe(idFoto(1));
+  });
+
+  it("foto inexistente → 404", async () => {
+    const resposta = await handler(eventoFoto("PUT", rota(99), { legenda: "x" }));
+
+    expect(resposta.statusCode).toBe(404);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({ erro: "NAO_ENCONTRADO" });
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+
+  it("fotoId fora do formato ULID → mesmo 404", async () => {
+    const resposta = await handler(
+      eventoFoto("PUT", `/api/admin/casas/${CASA_ID}/fotos/qualquer-coisa`, { legenda: "x" }),
+    );
+
+    expect(resposta.statusCode).toBe(404);
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+
+  it("casa inexistente → 404", async () => {
+    obterCasa.mockResolvedValue(undefined);
+
+    const resposta = await handler(eventoFoto("PUT", rota(1), { legenda: "x" }));
+
+    expect(resposta.statusCode).toBe(404);
+  });
+
+  it("conflito de versão vindo do banco vira 409", async () => {
+    substituirFotos.mockRejectedValue(new ErroHttp(409, "CONFLITO_VERSAO", "Recarregue."));
+
+    const resposta = await handler(eventoFoto("PUT", rota(1), { legenda: "x" }));
+
+    expect(resposta.statusCode).toBe(409);
+  });
+
+  it("PUT em /fotos/upload não é tratado como edição de foto", async () => {
+    const resposta = await handler(
+      eventoFoto("PUT", `/api/admin/casas/${CASA_ID}/fotos/upload`, { legenda: "x" }),
+    );
+
+    expect(resposta.statusCode).toBe(404);
+    expect(substituirFotos).not.toHaveBeenCalled();
+  });
+});
+
+describe("DELETE /api/admin/casas/{casaId}/fotos/{fotoId} (UC-A03, A6)", () => {
+  const rota = (n: number): string => `/api/admin/casas/${CASA_ID}/fotos/${idFoto(n)}`;
+
+  beforeEach(() => {
+    obterCasa.mockResolvedValue(CASA_COM_FOTOS);
+  });
+
+  it("remove do item e apaga o objeto do S3, nesta ordem", async () => {
+    const resposta = await handler(eventoFoto("DELETE", rota(2)));
+
+    expect(resposta.statusCode).toBe(200);
+    const { fotos } = JSON.parse(resposta.body as string) as { fotos: Foto[] };
+    expect(fotos.map((f) => f.fotoId)).toEqual([idFoto(1), idFoto(3)]);
+    expect(substituirFotos).toHaveBeenCalledWith(
+      CASA_ID,
+      fotos,
+      CASA_COM_FOTOS.versao,
+      expect.any(String),
+      ADMIN.sub,
+    );
+    expect(apagarObjeto).toHaveBeenCalledWith(foto(2, 20).chave);
+    expect(substituirFotos.mock.invocationCallOrder[0]).toBeLessThan(
+      apagarObjeto.mock.invocationCallOrder[0] as number,
+    );
+  });
+
+  it("excluir a principal promove a primeira da ordem e devolve a galeria já atualizada (E11)", async () => {
+    const resposta = await handler(eventoFoto("DELETE", rota(1)));
+
+    const { fotos } = JSON.parse(resposta.body as string) as { fotos: Foto[] };
+    expect(fotos.filter((f) => f.principal).map((f) => f.fotoId)).toEqual([idFoto(2)]);
+  });
+
+  it("falha do S3 não impede a exclusão: 200 e a foto sai da galeria (E10)", async () => {
+    apagarObjeto.mockRejectedValue(new Error("S3 fora do ar"));
+
+    const resposta = await handler(eventoFoto("DELETE", rota(2)));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(substituirFotos).toHaveBeenCalled();
+  });
+
+  it("falha do banco NÃO apaga o objeto (a casa continuaria apontando para um arquivo inexistente)", async () => {
+    substituirFotos.mockRejectedValue(new ErroHttp(409, "CONFLITO_VERSAO", "Recarregue."));
+
+    const resposta = await handler(eventoFoto("DELETE", rota(2)));
+
+    expect(resposta.statusCode).toBe(409);
+    expect(apagarObjeto).not.toHaveBeenCalled();
+  });
+
+  it("excluir a única foto de casa ATIVA é permitido (caso 13)", async () => {
+    obterCasa.mockResolvedValue({ ...CASA_EXISTENTE, status: "ATIVA", fotos: [foto(1, 10, true)] });
+
+    const resposta = await handler(eventoFoto("DELETE", rota(1)));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(JSON.parse(resposta.body as string)).toEqual({ fotos: [] });
+  });
+
+  it("foto inexistente → 404, sem gravar nem apagar nada", async () => {
+    const resposta = await handler(eventoFoto("DELETE", rota(99)));
+
+    expect(resposta.statusCode).toBe(404);
+    expect(substituirFotos).not.toHaveBeenCalled();
+    expect(apagarObjeto).not.toHaveBeenCalled();
+  });
+
+  it("fotoId fora do formato ULID → 404", async () => {
+    const resposta = await handler(
+      eventoFoto("DELETE", `/api/admin/casas/${CASA_ID}/fotos/../../x`),
+    );
+
+    expect(resposta.statusCode).toBe(404);
+    expect(apagarObjeto).not.toHaveBeenCalled();
+  });
+
+  it("casa inexistente → 404", async () => {
+    obterCasa.mockResolvedValue(undefined);
+
+    const resposta = await handler(eventoFoto("DELETE", rota(1)));
+
+    expect(resposta.statusCode).toBe(404);
+    expect(apagarObjeto).not.toHaveBeenCalled();
+  });
+});
+
+describe("conflito de versão na galeria: releitura e nova tentativa", () => {
+  const rota = (n: number): string => `/api/admin/casas/${CASA_ID}/fotos/${idFoto(n)}`;
+  const conflito = (): ErroHttp => new ErroHttp(409, "CONFLITO_VERSAO", "Recarregue.");
+
+  beforeEach(() => {
+    obterCasa.mockResolvedValue(CASA_COM_FOTOS);
+  });
+
+  it("um conflito é absorvido: relê a casa, regrava com a versão nova e responde 200", async () => {
+    obterCasa
+      .mockResolvedValueOnce({ ...CASA_COM_FOTOS, versao: 3 })
+      .mockResolvedValueOnce({ ...CASA_COM_FOTOS, versao: 4 });
+    substituirFotos.mockRejectedValueOnce(conflito()).mockResolvedValueOnce(undefined);
+
+    const resposta = await handler(eventoFoto("PUT", rota(1), { legenda: "Nova" }));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(obterCasa).toHaveBeenCalledTimes(2);
+    expect(substituirFotos).toHaveBeenCalledTimes(2);
+    expect(substituirFotos.mock.calls.map((chamada) => chamada[2])).toEqual([3, 4]);
+  });
+
+  it("reaplica sobre os dados relidos: a alteração concorrente não é desfeita", async () => {
+    const fotoOutraAbaEditou = { ...foto(2, 20), legenda: "Editada pela outra gravação" };
+    obterCasa.mockResolvedValueOnce(CASA_COM_FOTOS).mockResolvedValueOnce({
+      ...CASA_COM_FOTOS,
+      versao: 4,
+      fotos: [foto(1, 10, true), fotoOutraAbaEditou, foto(3, 30)],
+    });
+    substituirFotos.mockRejectedValueOnce(conflito()).mockResolvedValueOnce(undefined);
+
+    await handler(eventoFoto("PUT", rota(1), { textoAlternativo: "Novo texto" }));
+
+    const gravadas = substituirFotos.mock.calls[1]?.[1] as Foto[];
+    expect(gravadas[0]?.textoAlternativo).toBe("Novo texto");
+    expect(gravadas[1]?.legenda).toBe("Editada pela outra gravação");
+  });
+
+  it("conflito persistente esgota 3 tentativas e responde 409", async () => {
+    substituirFotos.mockRejectedValue(conflito());
+
+    const resposta = await handler(eventoFoto("PUT", rota(1), { legenda: "x" }));
+
+    expect(resposta.statusCode).toBe(409);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({ erro: "CONFLITO_VERSAO" });
+    expect(substituirFotos).toHaveBeenCalledTimes(3);
+    expect(obterCasa).toHaveBeenCalledTimes(3);
+  });
+
+  it("se a foto sumiu entre as tentativas, a releitura responde 404 em vez de regravar", async () => {
+    obterCasa.mockResolvedValueOnce(CASA_COM_FOTOS).mockResolvedValueOnce({
+      ...CASA_COM_FOTOS,
+      versao: 4,
+      fotos: [foto(1, 10, true), foto(3, 30)],
+    });
+    substituirFotos.mockRejectedValueOnce(conflito());
+
+    const resposta = await handler(eventoFoto("PUT", rota(2), { legenda: "x" }));
+
+    expect(resposta.statusCode).toBe(404);
+    expect(substituirFotos).toHaveBeenCalledTimes(1);
+  });
+
+  it("a ordem enviada deixa de valer se uma foto foi excluída no meio: 400, sem regravar", async () => {
+    obterCasa.mockResolvedValueOnce(CASA_COM_FOTOS).mockResolvedValueOnce({
+      ...CASA_COM_FOTOS,
+      versao: 4,
+      fotos: [foto(1, 10, true), foto(3, 30)],
+    });
+    substituirFotos.mockRejectedValueOnce(conflito());
+
+    const resposta = await handler(
+      eventoFoto("PUT", `/api/admin/casas/${CASA_ID}/fotos/ordem`, {
+        ordem: [idFoto(3), idFoto(2), idFoto(1)],
+      }),
+    );
+
+    expect(resposta.statusCode).toBe(400);
+    expect(substituirFotos).toHaveBeenCalledTimes(1);
+  });
+
+  it("exclusão com conflito apaga o objeto do S3 uma única vez, só depois de gravar", async () => {
+    substituirFotos.mockRejectedValueOnce(conflito()).mockResolvedValueOnce(undefined);
+
+    const resposta = await handler(eventoFoto("DELETE", rota(2)));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(apagarObjeto).toHaveBeenCalledTimes(1);
+    expect(apagarObjeto).toHaveBeenCalledWith(foto(2, 20).chave);
+  });
+
+  it("erro que não é conflito de versão não é repetido", async () => {
+    substituirFotos.mockRejectedValue(new Error("DynamoDB fora do ar"));
+
+    await expect(handler(eventoFoto("PUT", rota(1), { legenda: "x" }))).rejects.toThrow(
+      "DynamoDB fora do ar",
+    );
+    expect(substituirFotos).toHaveBeenCalledTimes(1);
+  });
+
+  it("texto alternativo só com espaços → 400 (RN5), antes de ler o banco", async () => {
+    const resposta = await handler(eventoFoto("PUT", rota(1), { textoAlternativo: "   " }));
+
+    expect(resposta.statusCode).toBe(400);
+    expect(obterCasa).not.toHaveBeenCalled();
+  });
+});
 
 describe("GET /api/admin/casas/{casaId}/precos (UC-A04)", () => {
   it("devolve a configuração com versao, valido e avisos", async () => {
