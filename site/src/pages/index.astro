@@ -1,0 +1,25 @@
+---
+import Base from "../layouts/Base.astro";
+import { ListaCasas } from "../components/publico/ListaCasas";
+---
+
+<Base
+  titulo="Recanto Paraíso — casas de temporada na fazenda"
+  descricao="Casas de temporada em meio à natureza: lago, trilhas e sossego para a família. Veja as casas, os valores e fale direto com a gente."
+  contextoWhatsApp="home"
+>
+  <section class="hero">
+    <div class="conteudo">
+      <h1>Descanse em meio à natureza</h1>
+      <p>
+        Casas de temporada na fazenda Recanto Paraíso, com lago, trilhas e muito sossego para toda a família.
+      </p>
+      <a class="botao" href="/casas">Ver as casas</a>
+    </div>
+  </section>
+
+  <section class="secao conteudo" aria-labelledby="titulo-destaques">
+    <h2 id="titulo-destaques">Nossas casas</h2>
+    <ListaCasas client:load apenasDestaque />
+  </section>
+</Base>

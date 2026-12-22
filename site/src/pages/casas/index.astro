@@ -1,0 +1,14 @@
+---
+import Base from "../../layouts/Base.astro";
+import { ListaCasas } from "../../components/publico/ListaCasas";
+---
+
+<Base
+  titulo="Casas de temporada | Recanto Paraíso"
+  descricao="Todas as casas de temporada do Recanto Paraíso, com capacidade, comodidades e valores por noite."
+>
+  <section class="secao conteudo">
+    <h1>Casas</h1>
+    <ListaCasas client:load comFiltro />
+  </section>
+</Base>

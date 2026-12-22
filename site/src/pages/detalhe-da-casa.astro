@@ -1,0 +1,21 @@
+---
+/**
+ * Shell do detalhe de uma casa. O endereço público é `/casas/<slug>`; o servidor
+ * (CloudFront Function em produção, middleware do Vite em desenvolvimento) o
+ * reescreve para cá, e a ilha lê o slug da URL. Ver `src/lib/rotas.ts`.
+ */
+import Base from "../layouts/Base.astro";
+import { Carregando } from "../components/publico/Estados";
+import { DetalheCasa } from "../components/publico/DetalheCasa";
+---
+
+<Base
+  titulo="Casa | Recanto Paraíso"
+  descricao="Detalhes da casa: fotos, comodidades, regras, localização e valores."
+>
+  <div class="secao conteudo">
+    <DetalheCasa client:only="preact">
+      <Carregando slot="fallback" />
+    </DetalheCasa>
+  </div>
+</Base>
