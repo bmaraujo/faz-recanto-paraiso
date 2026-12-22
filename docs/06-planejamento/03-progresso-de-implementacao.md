@@ -51,6 +51,7 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 29 | 2026-12-21 | 1 | UC-P01 | `GET /api/casas` e `GET /api/casas/{slug}` — a vitrine pública. `shared/dominio/vitrine.ts` (projeção por allowlist, `calcularDiariaMinima`, `ordenarCasasParaVitrine`, tipos de resposta reaproveitáveis pelo site); `lib/markdown.ts` (`markdown-it` + `sanitize-html`); `lib/db.ts` ganha `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (`BatchGetItem`, sem N+1); `ehSlugValido` + constantes de tamanho do slug; `stack-backend` ganha `dynamodb:BatchGetItem` na `api-publica` | `8702913`, `f1ab907`, `cd4f4f0` |
 | 30 | 2026-12-21 | 1 | UC-A03 | Gestão da galeria: `PUT .../fotos/ordem`, `PUT .../fotos/{fotoId}` (texto alternativo, legenda, principal) e `DELETE .../fotos/{fotoId}`. `domain/galeria.ts` nasce (`reordenarFotos`, `editarFoto`, `excluirFoto` — puras); `lib/db.ts#substituirFotos` (versão otimista); `ordemFotosSchema`/`editarFotoSchema`. Excluir uma casa passa a apagar as fotos dela do S3 (fecha a pendência das fotos órfãs). UC-A03 fica completo no backend. Revisão do PR #22: gravações da galeria passam por `alterarGaleria` (releitura e até 3 tentativas em conflito de versão) e o texto alternativo é aparado (`trim`) | `1405395`, `29ed100` |
 | 31 | 2026-12-22 | 0 | — | **Segundo deploy de `dev`** (só a stack de backend mudou: `dynamodb:BatchGetItem` na `api-publica` e o código novo das duas Lambdas) e **validação de ponta a ponta no ambiente real**: casa de teste criada, com preços, 3 fotos enviadas ao S3, galeria reordenada/editada/excluída, ativação, vitrine pública e exclusão da casa — 35 verificações, todas ok. Só documentação | _pendente_ |
+| 33 | 2026-12-22 | 1 | UC-P01, UC-P07 (parcial) | **Primeiro corte do `site/`** (Astro 6 + Preact, workspace npm): home, `/casas` com filtro por capacidade, detalhe `/casas/<slug>` (galeria simples, comodidades, camas, regras, localização, valores), `/404` e botão de WhatsApp (link `wa.me`). Tudo lido da **API viva no navegador** ([ADR-012](../adr/ADR-012-site-consome-api-viva.md)), com modo mock offline. Faltam calendário, simulador, páginas de texto, lightbox e SEO por casa. `@recanto/shared` ganhou subcaminhos `/slug`, `/formato` e `/datas` | _pendente_ |
 
 **Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
 As entregas 27, 28 e 29 estão em branches próprias, empilhadas (28 nasce de
@@ -122,9 +123,15 @@ Route 53, CloudFront Function, OAC — depende da pendência de domínio, 8.1);
 `stack-observabilidade` (alarmes, Budgets, SNS). `dev` está deployado
 (entrega 27); `prod` não — e o `siteUrl` de `prod` ainda é um placeholder.
 
-### `site/`
+### `site/` — 43 testes
 
-Nada implementado.
+Astro 6 (estático) + ilhas Preact, CSS com custom properties, fonte do sistema,
+zero script de terceiro. `lib/` concentra a lógica testável: `api.ts` (cliente
+com timeout de 10 s, erros classificados, mock), `rotas.ts` (reescrita
+`/casas/<slug>` → shell), `whatsapp.ts`, `rotulos.ts`, `formato.ts`, `vitrine.ts`.
+Testes de unidade, de contraste (WCAG AA lendo `tokens.css`) e de build (roda o
+`astro build` e falha se o mock aparecer no `dist/`). **Não testado em
+navegador** (a extensão do Chrome não conectou) **nem com Lighthouse**.
 
 ---
 
@@ -618,9 +625,36 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     de propósito: o padrão de `broadening` interativo continua sendo a proteção
     para o `prod`.
 
+75. **O site lê a API viva no navegador** ([ADR-012](../adr/ADR-012-site-consome-api-viva.md)),
+    decisão do proprietário. Corta o pipeline `publicar-conteudo`; custa SEO/Open
+    Graph por casa e a vitrine fica vazia com a API fora do ar. Documentos 09, 11,
+    UC-A14, UC-P01, fases e ADR-001/009 foram anotados.
+76. **Astro 6, não 7.** O Astro 7 exige Node ≥ 22.23.4 e a máquina tem 22.15.1.
+    Consequência: o `npm audit` mostra `astro` (crítico) e `sharp` (alto) sem
+    correção até migrar para o 7. Os alertas de `vite` e `cross-spawn` já existiam
+    no `main` e não são desta entrega. Não usar `npm audit fix`: ele subiu o
+    `aws-cdk-lib` (2.273 → 2.279) e quebrou o snapshot da infra.
+77. **Detalhe da casa = um shell reescrito.** `/casas/<slug>` → `/detalhe-da-casa/`
+    por `reescreverRota` (função pura). Em desenvolvimento vale por um plugin do
+    Vite; **em produção depende de uma CloudFront Function que ainda não existe**
+    (o CloudFront também não). O shell fica fora de `/casas/` para um slug
+    `detalhe` não colidir.
+78. **O site importa `@recanto/shared` por subcaminhos** (`/slug`, `/formato`,
+    `/datas`) porque o pacote principal carrega o `zod` (~90 KB) para o navegador.
+    Regras de slug moveram para `dominio/slug.ts` (reexportadas de `casas.ts`).
+79. **Rótulos em pt-BR ficam no site** (`lib/rotulos.ts`), com `satisfies Record<...>`:
+    um código novo de comodidade/cama no `shared` sem rótulo quebra o typecheck.
+
 ---
 
 ## Questões abertas para a próxima entrega
+
+- **Site sem validação em navegador nem Lighthouse.** O LCP depende de HTML+JS e só
+  depois da API; a meta ≥ 90 não foi medida. `PUBLIC_API_PROXY` aponta o dev para a
+  Function URL de `dev` (fotos `/midia/*` não carregam sem CloudFront).
+- **SEO/Open Graph por casa e `sitemap.xml`** (ADR-012, questões 1 e 2) e o destino do
+  UC-A14.
+- **Falta o CloudFront** (com a Function de reescrita) para o site ir ao ar.
 
 Nada bloqueando — apenas decisões que valem uma segunda cabeça antes de continuar:
 

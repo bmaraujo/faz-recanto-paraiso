@@ -1,5 +1,11 @@
 # 09 — Publicação de conteúdo
 
+> ⚠️ **Substituído em parte (ADR-012, 2026-12-22).** O site lê a API viva no navegador:
+> **não há** `_dados/*.json`, `publicar-conteudo` nem rebuild por pipeline. Este documento
+> descreve o desenho anterior e fica como histórico até o destino do
+> [UC-A14](../02-casos-de-uso/admin/UC-A14-publicar-site.md) ser decidido. Vale ainda:
+> disponibilidade e cotação **nunca** passam por arquivo estático.
+
 O problema: o conteúdo das casas é **editável no backoffice** (vive no DynamoDB), mas
 o site é **estático** (vive no S3, para custar centavos e ter SEO bom). Algo precisa
 levar um ao outro.

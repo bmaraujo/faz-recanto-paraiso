@@ -5,7 +5,7 @@ Duas aplicações no mesmo domínio, com objetivos opostos:
 | | Site público | Backoffice |
 |---|---|---|
 | Objetivo | SEO e velocidade no celular 3G | Produtividade do admin |
-| Renderização | HTML estático gerado no build | SPA client-side |
+| Renderização | Casca estática; conteúdo das casas vem da API no navegador ([ADR-012](../adr/ADR-012-site-consome-api-viva.md)) | SPA client-side |
 | JavaScript | O mínimo possível, em ilhas | Necessário |
 | Indexável | Sim | **Não** (`noindex` + `robots.txt`) |
 | Rota | `/`, `/casas/*`, `/reserva/*` | `/admin/*` |
@@ -30,11 +30,11 @@ Duas aplicações no mesmo domínio, com objetivos opostos:
 
 ## Páginas públicas
 
-| Rota | Conteúdo | Gerada |
+| Rota | Conteúdo | Origem |
 |---|---|---|
-| `/` | Hero, casas em destaque, diferenciais, depoimentos, CTA | no build |
-| `/casas` | Lista de todas as casas ativas, com filtro por capacidade | no build |
-| `/casas/[slug]` | Detalhe: galeria, comodidades, camas, regras, preços, calendário, formulário | no build, uma por casa |
+| `/` | Hero, casas em destaque, diferenciais, depoimentos, CTA | casca no build; casas via API |
+| `/casas` | Lista de todas as casas ativas, com filtro por capacidade | casca no build; casas via API |
+| `/casas/[slug]` | Detalhe: galeria, comodidades, camas, regras, preços, calendário, formulário | um shell no build (`/detalhe-da-casa/`); a URL `/casas/<slug>` é reescrita para ele; conteúdo via API |
 | `/localizacao` | Mapa, como chegar, estrada, distâncias, sinal de celular | no build |
 | `/reserva/[id]` | Acompanhamento da solicitação | shell estático + dados via API |
 | `/regras`, `/cancelamento`, `/faq`, `/privacidade`, `/termos` | Textos legais | no build |
@@ -154,7 +154,7 @@ Lighthouse **≥ 90** em Performance, Acessibilidade, Melhores Práticas e SEO, 
 
 | Técnica | Detalhe |
 |---|---|
-| HTML estático | Nada de renderização no cliente para o conteúdo principal |
+| JS enxuto | O conteúdo das casas é renderizado no cliente (ADR-012): manter o JS mínimo (sem `zod` no pacote; importar `@recanto/shared/formato`, `/datas`, `/slug`) e medir o LCP |
 | Imagem LCP | Primeira foto com `fetchpriority="high"`, `loading="eager"`, `<link rel="preload">` |
 | Demais imagens | `loading="lazy"`, `decoding="async"`, `width`/`height` sempre |
 | CSS crítico | Inline no `<head>`; o resto assíncrono |

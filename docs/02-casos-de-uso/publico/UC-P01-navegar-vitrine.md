@@ -55,6 +55,8 @@ quantas pessoas cabem, quanto custa a partir de, e está disponível.
 | E4 | `api-publica` indisponível | Erro de carregamento da página, com botão de tentar novamente. O calendário e a cotação (que já dependem da API) mostram o mesmo tratamento |
 | E5 | Foto com `404` no S3 | Placeholder com a cor de fundo e o `alt`; não quebra o layout |
 
+> ✅ **Decisão formalizada em [ADR-012](../../adr/ADR-012-site-consome-api-viva.md) (2026-12-22)** e propagada para "Contrato técnico", UC-A14, 09 e 11.
+
 > ⚠️ **Correção de rumo (2026-10-14):** esta seção descrevia um site gerado
 > estaticamente no build, a partir de `_dados/*.json` publicados por
 > `publicar-conteudo` ([UC-A14](../admin/UC-A14-publicar-site.md)) — e por isso E4
@@ -87,20 +89,24 @@ quantas pessoas cabem, quanto custa a partir de, e está disponível.
 
 ## Contrato técnico
 
-Páginas geradas no build a partir de `_dados/casas.json` e `_dados/casas/<slug>.json`
-([09 — Publicação](../../03-tecnico/09-publicacao-de-conteudo.md)).
-Em tempo de execução, nenhuma chamada à API é necessária para o conteúdo.
+O site é estático e genérico; o conteúdo vem da **API pública no navegador**
+([ADR-012](../../adr/ADR-012-site-consome-api-viva.md)): `GET /api/casas` e
+`GET /api/casas/{slug}`. Não há `_dados/*.json` nem página gerada por casa.
 
-### Páginas geradas
+### Páginas
 
 | Rota | Fonte |
 |---|---|
-| `/` | `casas.json` (destaques) + `config.json` |
-| `/casas` | `casas.json` |
-| `/casas/<slug>` | `casas/<slug>.json` — uma página por casa `ATIVA` |
-| `/sitemap.xml` | `casas.json` |
+| `/` | `GET /api/casas` (destaques) |
+| `/casas` | `GET /api/casas` |
+| `/casas/<slug>` | `GET /api/casas/{slug}`; o servidor reescreve a URL para o shell `/detalhe-da-casa/` |
+| `/sitemap.xml` | **Em aberto** (ver ADR-012, questão 2) |
 
 ### SEO por página de casa
+
+> ⚠️ **Limitação assumida (ADR-012):** as metatags abaixo são o alvo, mas a página é montada
+> no navegador. Hoje só `<title>` e `description` são ajustados no cliente; Open Graph
+> e JSON-LD por casa **não** estão implementados e o scraper do WhatsApp não os veria.
 
 ```html
 <title>Casa do Lago — Recanto Paraíso | Aluguel de temporada</title>
@@ -126,10 +132,11 @@ JSON-LD `VacationRental` por casa, com `name`, `description`, `image[]`,
 |---|---|
 | `site/src/pages/index.astro` | Home |
 | `site/src/pages/casas/index.astro` | Lista |
-| `site/src/pages/casas/[slug].astro` | `getStaticPaths()` a partir de `casas.json` |
-| `site/src/components/publico/CardCasa.astro` | Card (estático, sem JS) |
-| `site/src/components/publico/Galeria.tsx` | Ilha Preact, `client:visible` |
-| `site/src/lib/conteudo.ts` | Leitura dos JSONs no build |
+| `site/src/pages/detalhe-da-casa.astro` | Shell do detalhe (`client:only`) |
+| `site/src/components/publico/ListaCasas.tsx`, `CardCasa.tsx` | Lista e card (ilha Preact) |
+| `site/src/components/publico/DetalheCasa.tsx`, `Galeria.tsx` | Detalhe e galeria |
+| `site/src/lib/api.ts` | Cliente da API (timeout, erros classificados, mock) |
+| `site/src/lib/rotas.ts` | Reescrita `/casas/<slug>` → shell |
 
 ### Armadilhas
 
@@ -138,16 +145,17 @@ JSON-LD `VacationRental` por casa, com `name`, `description`, `image[]`,
    mensagem clara** se `casas.json` não existir, não gerar um site vazio.
 2. **Imagem LCP**: só a primeira foto da galeria leva `loading="eager"` e
    `fetchpriority="high"`. Marcar todas como `eager` destrói a performance.
-3. **Filtro de `/casas`**: client-side sobre os dados já no HTML. Buscar da API ao
+3. **Filtro de `/casas`**: client-side sobre a lista já carregada. Buscar da API ao
    filtrar adiciona latência sem ganho.
-4. **Markdown**: `descricao` e `regras` já vêm como HTML sanitizado dos JSONs. A
+4. **Markdown**: `descricaoHtml` e `regrasHtml` já vêm como HTML sanitizado da API. A
    página **não** processa Markdown nem usa `set:html` em conteúdo não sanitizado.
 
 ## Interface
 
 | Estado | Comportamento |
 |---|---|
-| Normal | Conteúdo completo, instantâneo (estático) |
+| Normal | Esqueleto enquanto carrega; depois o conteúdo |
+| API fora do ar / lenta | Erro com "Tentar novamente"; nunca spinner infinito (timeout de 10 s) |
 | Galeria carregando | Miniaturas com `aspect-ratio` reservado; sem layout shift |
 | Foto quebrada | Fundo neutro com o texto alternativo |
 | Sem JS | Galeria mostra a foto principal e as miniaturas como links; todo o conteúdo legível |
@@ -166,13 +174,12 @@ JSON-LD `VacationRental` por casa, com `name`, `description`, `image[]`,
 ## Critérios de aceite
 
 - [ ] A home lista as casas `ATIVA` ordenadas por `ordem`.
-- [ ] Cada casa tem página própria em `/casas/<slug>` com HTML estático completo.
+- [ ] Cada casa abre em `/casas/<slug>` (shell + API; ver ADR-012).
 - [ ] Capacidade, quartos e "a partir de R$ X" visíveis sem scroll no celular.
-- [ ] Slug inexistente retorna status **404**.
-- [ ] Casa `INATIVA` ou `RASCUNHO` retorna 404.
+- [ ] Slug inexistente ou casa `INATIVA`/`RASCUNHO` mostra "Não encontramos esta casa" (a API devolve 404; o status HTTP da página é 200 — ver ADR-012).
 - [ ] Toda imagem tem `alt`, `width` e `height`.
 - [ ] Lighthouse mobile ≥ 90 nas quatro categorias em `/`, `/casas` e `/casas/<slug>`.
-- [ ] `sitemap.xml` contém apenas casas `ATIVA`.
+- [ ] `sitemap.xml` contém apenas casas `ATIVA` (**em aberto**, ADR-012 questão 2).
 - [ ] JSON-LD válido pelo Rich Results Test.
 - [ ] Com a `api-publica` desligada, o conteúdo continua visível.
 - [ ] O endereço exato não aparece em nenhuma página pública.

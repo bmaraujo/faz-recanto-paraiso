@@ -6,6 +6,10 @@
 | **Data** | 2026-10-11 |
 | **Origem** | Mantido da especificação inicial |
 
+> ℹ️ **Nota (2026-12-22):** o site continua estático em S3 + CloudFront, mas **sem HTML por
+> casa**: o conteúdo das casas vem da API no navegador ([ADR-012](./ADR-012-site-consome-api-viva.md)).
+> O argumento de SEO por casa abaixo ficou mais fraco por essa decisão.
+
 ## Contexto
 
 O site precisa ser rápido no celular com sinal ruim (área rural, visitantes em 3G),
