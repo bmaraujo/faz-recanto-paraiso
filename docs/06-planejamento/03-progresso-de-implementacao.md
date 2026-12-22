@@ -49,7 +49,8 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 27 | 2026-12-18 | 0 | — | **Primeiro `cdk deploy` de `dev` (conta `627010764306`, `sa-east-1`)** + dois bugs que só existiam no ambiente real: o bundle ESM das Lambdas quebrava ao iniciar (502 em tudo — dependências CommonJS do AWS SDK pedem `require`; banner `createRequire` em `esbuild.config.mjs`) e registrar foto de chave inexistente dava 502 (o S3 devolve 403, não 404, sem `s3:ListBucket`; `lib/s3.ts` trata 403 como objeto inexistente). `concorrenciaReservada` vira opcional por stage (conta nova tem limite de 10 execuções e a AWS proíbe reservar). `deploy`/`synth`/`diff` passam a fazer o build do backend antes | `95d1f75`, `de40405` |
 | 28 | 2026-12-18 | 1 | UC-A04 | `GET`/`PUT .../precos` e `POST .../precos/validar`; `lib/db.ts` ganha `obterPrecosArmazenados`/`salvarPrecos` (transação: preços + snapshot do histórico + `publicacaoPendente`)/`apagarHistoricoPrecos`; teto de sanidade de R$ 100.000,00 (`LIMITE_VALOR_CENTAVOS`); `precosEdicaoSchema`/`validarPrecosSchema`; contagens do schema de preços passam a aceitar 0 (para o `422` do UC, não um `400`). Também fecha a cobertura de `domain/fotos.ts`, que estava abaixo de 95% desde a entrega 26 | `77e5a87` |
 | 29 | 2026-12-21 | 1 | UC-P01 | `GET /api/casas` e `GET /api/casas/{slug}` — a vitrine pública. `shared/dominio/vitrine.ts` (projeção por allowlist, `calcularDiariaMinima`, `ordenarCasasParaVitrine`, tipos de resposta reaproveitáveis pelo site); `lib/markdown.ts` (`markdown-it` + `sanitize-html`); `lib/db.ts` ganha `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (`BatchGetItem`, sem N+1); `ehSlugValido` + constantes de tamanho do slug; `stack-backend` ganha `dynamodb:BatchGetItem` na `api-publica` | `8702913`, `f1ab907`, `cd4f4f0` |
-| 30 | 2026-12-21 | 1 | UC-A03 | Gestão da galeria: `PUT .../fotos/ordem`, `PUT .../fotos/{fotoId}` (texto alternativo, legenda, principal) e `DELETE .../fotos/{fotoId}`. `domain/galeria.ts` nasce (`reordenarFotos`, `editarFoto`, `excluirFoto` — puras); `lib/db.ts#substituirFotos` (versão otimista); `ordemFotosSchema`/`editarFotoSchema`. Excluir uma casa passa a apagar as fotos dela do S3 (fecha a pendência das fotos órfãs). UC-A03 fica completo no backend | _pendente_ |
+| 30 | 2026-12-21 | 1 | UC-A03 | Gestão da galeria: `PUT .../fotos/ordem`, `PUT .../fotos/{fotoId}` (texto alternativo, legenda, principal) e `DELETE .../fotos/{fotoId}`. `domain/galeria.ts` nasce (`reordenarFotos`, `editarFoto`, `excluirFoto` — puras); `lib/db.ts#substituirFotos` (versão otimista); `ordemFotosSchema`/`editarFotoSchema`. Excluir uma casa passa a apagar as fotos dela do S3 (fecha a pendência das fotos órfãs). UC-A03 fica completo no backend. Revisão do PR #22: gravações da galeria passam por `alterarGaleria` (releitura e até 3 tentativas em conflito de versão) e o texto alternativo é aparado (`trim`) | `1405395`, `29ed100` |
+| 31 | 2026-12-22 | 0 | — | **Segundo deploy de `dev`** (só a stack de backend mudou: `dynamodb:BatchGetItem` na `api-publica` e o código novo das duas Lambdas) e **validação de ponta a ponta no ambiente real**: casa de teste criada, com preços, 3 fotos enviadas ao S3, galeria reordenada/editada/excluída, ativação, vitrine pública e exclusão da casa — 35 verificações, todas ok. Só documentação | _pendente_ |
 
 **Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
 As entregas 27, 28 e 29 estão em branches próprias, empilhadas (28 nasce de
@@ -601,6 +602,21 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
 66. **`fotoId` da URL fora do formato ULID dá o mesmo `404` de foto inexistente**,
     sem ir ao banco. `PUT .../fotos/upload` não vira edição de foto por acidente:
     "upload" não é ULID.
+67. **Validação em `dev` de UC-A03, UC-A04 e UC-P01** (entrega 31). O que só o
+    ambiente real prova, e passou: a permissão `dynamodb:BatchGetItem` na listagem
+    pública; privacidade do detalhe (endereço completo, coordenadas, `tokenIcal` e
+    `atualizadoPor` ausentes da resposta); HTML do Markdown sem tag `<script>`, sem
+    `href`/`src` perigoso e sem handler `on*`; upload real por presigned POST ao S3;
+    duas edições simultâneas da mesma foto (`200/200`, o caso do blur duplo); exclusão
+    de foto e de casa apagando os objetos do S3 (sem órfãs). Não validado: nada
+    disso passa por CloudFront (ainda não existe), então o cache de 300 s foi
+    conferido só pelo cabeçalho da resposta.
+68. **`npm run deploy:dev` não roda sem terminal interativo quando há mudança de
+    IAM**: o CDK pede confirmação e aborta, sem aplicar nada. Em sessão sem TTY
+    (como a do Claude Code) o deploy exige `--require-approval never`, e só deve
+    ser usado depois de revisar o `cdk diff`. O script do projeto não foi alterado
+    de propósito: o padrão de `broadening` interativo continua sendo a proteção
+    para o `prod`.
 
 ---
 
@@ -619,6 +635,10 @@ Nada bloqueando — apenas decisões que valem uma segunda cabeça antes de cont
   possíveis: regra de ciclo de vida do bucket para chaves sem referência, ou um
   job periódico que compare o bucket com as fotos das casas. Fica para quando o
   logger existir.
+- **O roteiro de ponta a ponta de `dev` não está no repositório** (ficou num
+  script temporário, com login PKCE feito à mão). Vale decidir se vira um teste
+  de fumaça versionado, junto com o teste do bundle `dist/`, ou se fica como
+  checklist manual por entrega.
 - **Teste de fumaça do bundle.** Os dois bugs da entrega 27 só apareciam no
   ambiente real — os testes rodam o TypeScript, não o `dist/`. Vale um teste
   que importe `backend/dist/handlers/*.mjs`.
