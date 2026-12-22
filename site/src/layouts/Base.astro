@@ -1,0 +1,54 @@
+---
+/**
+ * Layout de toda página pública: cabeçalho, rodapé e o botão de WhatsApp.
+ * O conteúdo de dados entra por ilhas; o que está aqui é HTML estático.
+ */
+import "../styles/base.css";
+import { BotaoWhatsApp } from "../components/publico/BotaoWhatsApp";
+
+interface Props {
+  titulo: string;
+  descricao: string;
+  /** Para a mensagem do botão de WhatsApp (UC-P07). */
+  contextoWhatsApp?: "home" | "lista";
+}
+
+const { titulo, descricao, contextoWhatsApp = "lista" } = Astro.props;
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descricao} />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descricao} />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="cabecalho">
+      <div class="conteudo cabecalho__interno">
+        <a class="cabecalho__marca" href="/">Recanto Paraíso</a>
+        <nav aria-label="Principal">
+          <a href="/casas">Casas</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="conteudo">
+      <slot />
+    </main>
+
+    <footer class="rodape">
+      <div class="conteudo">
+        <p>© Recanto Paraíso. Reservas e dúvidas pelo WhatsApp.</p>
+      </div>
+    </footer>
+
+    <BotaoWhatsApp client:idle contextoInicial={contextoWhatsApp} />
+  </body>
+</html>

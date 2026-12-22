@@ -16,22 +16,15 @@ import { z } from "zod";
 
 import type { ComodidadeCodigo } from "../comodidades";
 
-/** RN5: formato e tamanho do slug. Único (RN3) e imutável após publicar (RN4) —
- * as duas regras que exigem banco e por isso não estão aqui. */
-export const SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-export const SLUG_TAMANHO_MINIMO = 3;
-export const SLUG_TAMANHO_MAXIMO = 60;
+import {
+  ehSlugValido,
+  SLUG_REGEX,
+  SLUG_TAMANHO_MAXIMO,
+  SLUG_TAMANHO_MINIMO,
+} from "./slug";
 
-/**
- * Slug no formato e no tamanho que o sistema aceita gravar. Serve de porteiro para
- * quem **lê** por slug (rota pública): um valor fora disso nunca foi salvo, então nem
- * vale uma ida ao banco. `SLUG_REGEX` sozinho não limita o tamanho.
- */
-export function ehSlugValido(slug: string): boolean {
-  return (
-    slug.length >= SLUG_TAMANHO_MINIMO && slug.length <= SLUG_TAMANHO_MAXIMO && SLUG_REGEX.test(slug)
-  );
-}
+// Reexportado: quem já importava daqui continua funcionando.
+export { ehSlugValido, SLUG_REGEX, SLUG_TAMANHO_MAXIMO, SLUG_TAMANHO_MINIMO };
 
 export const TIPOS_CAMA = ["CASAL", "SOLTEIRO", "BELICHE", "REDE"] as const;
 export type TipoCama = (typeof TIPOS_CAMA)[number];

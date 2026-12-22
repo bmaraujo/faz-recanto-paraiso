@@ -71,7 +71,7 @@ A reserva ainda é por WhatsApp.
 - [UC-A03](../02-casos-de-uso/admin/UC-A03-gerenciar-fotos.md) — fotos
 - [UC-A04](../02-casos-de-uso/admin/UC-A04-gerenciar-precos.md) — preços
 - [UC-A05](../02-casos-de-uso/admin/UC-A05-gerenciar-bloqueios.md) — bloqueios
-- [UC-A14](../02-casos-de-uso/admin/UC-A14-publicar-site.md) — publicação
+- ~~[UC-A14](../02-casos-de-uso/admin/UC-A14-publicar-site.md) — publicação~~ (em revisão, [ADR-012](../adr/ADR-012-site-consome-api-viva.md))
 
 **Site**
 - [UC-P01](../02-casos-de-uso/publico/UC-P01-navegar-vitrine.md) — home, lista, detalhe
@@ -82,7 +82,7 @@ A reserva ainda é por WhatsApp.
 - SEO completo: metatags, OG, `sitemap.xml`, `robots.txt`, JSON-LD
 
 **Pipeline**
-- `publicar-conteudo` + workflow de publicação no GitHub Actions
+- ~~`publicar-conteudo` + workflow de publicação no GitHub Actions~~ (não será construído, [ADR-012](../adr/ADR-012-site-consome-api-viva.md))
 
 ### Critérios de aceite
 - [ ] Todos os 17 casos de teste de [regras de preço](../01-negocio/02-regras-de-preco.md) passando
@@ -96,11 +96,10 @@ A reserva ainda é por WhatsApp.
 - [ ] **Lighthouse mobile ≥ 90** nas quatro categorias em `/`, `/casas`, `/casas/<slug>`
 - [ ] Foto de 8 MB vira WebP de ~200 KB
 - [ ] Foto em retrato aparece na orientação correta
-- [ ] Publicar bloqueia casa ativa incompleta, nomeando o que falta
-- [ ] **As fotos sobrevivem a uma publicação com `s3 sync --delete`**
+- [ ] ~~Publicar bloqueia casa ativa incompleta~~ e ~~fotos sobrevivem ao `s3 sync --delete`~~ (sem pipeline, ADR-012)
 - [ ] Nenhum dado pessoal em nenhum endpoint (não há reservas ainda)
 - [ ] `enderecoCompleto` ausente do site público
-- [ ] Com a `api-publica` desligada, o conteúdo continua visível
+- [ ] Com a `api-publica` desligada, o site mostra erro claro com "Tentar novamente" (substitui "o conteúdo continua visível", ADR-012)
 - [ ] **Custo do mês < US$ 1**
 
 > Ao fim da Fase 1 o proprietário já pode divulgar o site. Ele economiza a conversa de

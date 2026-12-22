@@ -5,7 +5,10 @@
   "type": "module",
   "description": "Tipos, schemas e regras de dominio puras compartilhadas entre backend e site",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./slug": "./src/dominio/slug.ts",
+    "./formato": "./src/dominio/formato.ts",
+    "./datas": "./src/dominio/datas.ts"
   },
   "scripts": {
     "test": "vitest run",

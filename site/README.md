@@ -5,7 +5,7 @@ Duas aplicações no mesmo domínio, com objetivos opostos:
 | | Site público | Backoffice |
 |---|---|---|
 | Objetivo | SEO e velocidade no celular 3G | Produtividade do admin |
-| Renderização | HTML estático gerado no build | SPA client-side |
+| Renderização | Casca estática + API no navegador (ADR-012) | SPA client-side |
 | JavaScript | O mínimo possível, em ilhas | Necessário |
 | Indexável | Sim | Não (`noindex`) |
 | Rota | `/`, `/casas/*`, `/reserva/*` | `/admin/*` |

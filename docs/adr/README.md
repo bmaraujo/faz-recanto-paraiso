@@ -39,9 +39,10 @@ o gatilho evita tanto a mudança precipitada quanto a teimosia.
 | [006](./ADR-006-lambda-function-urls.md) | Lambda Function URLs em vez de API Gateway | Aceito |
 | [007](./ADR-007-templates-email-no-banco.md) | **Templates de e-mail no banco, editáveis** | Aceito |
 | [008](./ADR-008-cognito-para-admin.md) | Cognito para autenticar o admin | Aceito |
-| [009](./ADR-009-conteudo-no-banco-com-publicacao.md) | **Conteúdo no banco + publicação estática** | Aceito |
+| [009](./ADR-009-conteudo-no-banco-com-publicacao.md) | **Conteúdo no banco + publicação estática** | Substituído em parte por [ADR-012](./ADR-012-site-consome-api-viva.md) |
 | [010](./ADR-010-pre-reserva-com-expiracao.md) | **Pré-reserva com expiração** | Aceito |
 | [011](./ADR-011-regiao-sa-east-1.md) | **Dados em `sa-east-1`, certificado em `us-east-1`** | Aceito |
+| [012](./ADR-012-site-consome-api-viva.md) | **O site consome a API viva no navegador** | Aceito |
 
 Em **negrito**, as decisões que **divergem** da especificação inicial
 (`../_referencia/especificacao-inicial-v0.md`).

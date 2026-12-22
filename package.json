@@ -10,7 +10,8 @@
   "workspaces": [
     "packages/*",
     "backend",
-    "infra"
+    "infra",
+    "site"
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",

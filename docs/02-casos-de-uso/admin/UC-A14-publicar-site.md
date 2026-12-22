@@ -1,5 +1,10 @@
 # UC-A14 — Publicar o conteúdo no site
 
+> ⚠️ **Em revisão (ADR-012, 2026-12-22).** Como o site lê a API viva, não há JSONs nem
+> rebuild: o propósito original deste UC (levar o banco ao site estático) deixou de
+> existir. Não implementar como escrito. Destino pendente: remover, ou reduzir a
+> "regerar `sitemap.xml`" (ADR-012, questão 2).
+
 | Campo | Valor |
 |---|---|
 | Ator | Administrador |

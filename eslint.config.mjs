@@ -12,7 +12,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**", "**/cdk.out/**"] },
+  { ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**", "**/cdk.out/**", "**/.astro/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

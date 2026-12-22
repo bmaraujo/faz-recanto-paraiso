@@ -1,0 +1,33 @@
+/*
+ * Tokens de design. Trocar a paleta é editar SÓ este arquivo (docs/03-tecnico/11-frontend.md,
+ * "Identidade visual"). A paleta é uma direção proposta — o proprietário ainda não a definiu.
+ *
+ * Contraste mínimo de 4,5:1 em texto normal; os pares usados são conferidos por
+ * `test/contraste.test.ts`, que lê ESTE arquivo.
+ */
+:root {
+  --cor-fundo: #f6f0e4; /* areia */
+  --cor-superficie: #ffffff;
+  --cor-texto: #2b2118;
+  --cor-texto-suave: #5b4b3d;
+  --cor-primaria: #2f5d3a; /* verde de mata */
+  --cor-sobre-primaria: #ffffff;
+  --cor-acento: #a8451f; /* terracota: botões de ação */
+  --cor-sobre-acento: #ffffff;
+  --cor-borda: #d9cdb8;
+  --cor-erro: #9b1c1c;
+  --cor-foco: #1d4ed8;
+
+  --espaco-1: 0.25rem;
+  --espaco-2: 0.5rem;
+  --espaco-3: 1rem;
+  --espaco-4: 1.5rem;
+  --espaco-5: 2.5rem;
+  --espaco-6: 4rem;
+
+  --raio: 0.75rem;
+  --largura-conteudo: 72rem;
+  /* Fonte do sistema: zero webfont é o maior ganho fácil de LCP no 3G. */
+  --fonte: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --alvo-toque: 2.75rem; /* 44 px */
+}

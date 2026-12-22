@@ -2,9 +2,14 @@
 
 | | |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito — **substituído em parte** pelo [ADR-012](./ADR-012-site-consome-api-viva.md) (2026-12-22) |
 | **Data** | 2026-10-11 |
 | **Origem** | **Diverge da especificação inicial** (que previa conteúdo em arquivos do repositório) |
+
+> ⚠️ **Substituído em parte.** O site passou a ler a API viva no navegador: não há
+> `_dados/*.json`, rebuild por pipeline nem `publicar-conteudo`. Continua valendo a
+> divisão "o que vende é publicado, o que decide é dinâmico" e a regra de **nunca**
+> publicar disponibilidade em arquivo estático. O restante deste ADR é histórico.
 
 ## Contexto
 
