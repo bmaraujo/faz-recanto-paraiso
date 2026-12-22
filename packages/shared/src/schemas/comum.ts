@@ -32,3 +32,8 @@ export const dataISOSchema: z.ZodType<DataISO> = z
 export const ulidSchema = z
   .string()
   .regex(/^[0-9A-HJKMNP-TV-Z]{26}$/i, { message: "Identificador inválido." });
+
+/** Para um identificador que vem da URL: se nem tem o formato de um ULID, não existe. */
+export function ehUlid(valor: string): boolean {
+  return ulidSchema.safeParse(valor).success;
+}
