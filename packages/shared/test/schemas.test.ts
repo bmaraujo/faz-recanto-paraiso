@@ -11,7 +11,10 @@ import {
   entradaCotacaoPublicaSchema,
   fotoUploadSchema,
   periodoPrecoSchema,
+  consultaBloqueiosSchema,
+  criarBloqueioSchema,
   editarFotoSchema,
+  ehUlid,
   ordemFotosSchema,
   registrarFotoSchema,
   ulidSchema,
@@ -677,5 +680,80 @@ describe("texto alternativo só com espaços (RN5)", () => {
 
     const resultado = registrarFotoSchema.safeParse({ ...base, textoAlternativo: "  Fachada " });
     expect(resultado.success && resultado.data.textoAlternativo).toBe("Fachada");
+  });
+});
+
+describe("criarBloqueioSchema (UC-A05)", () => {
+  const BLOQUEIO_VALIDO = {
+    casaId: ULID_VALIDO,
+    inicio: "2026-12-10",
+    fim: "2026-12-15",
+    motivo: "Manutenção da bomba d'água",
+  };
+
+  it("aceita o corpo do contrato", () => {
+    expect(criarBloqueioSchema.safeParse(BLOQUEIO_VALIDO).success).toBe(true);
+  });
+
+  it("aceita a opção de ignorar noites já bloqueadas (A6)", () => {
+    expect(criarBloqueioSchema.safeParse({ ...BLOQUEIO_VALIDO, ignorarNoitesBloqueadas: true }).success).toBe(true);
+    expect(criarBloqueioSchema.safeParse({ ...BLOQUEIO_VALIDO, ignorarNoitesBloqueadas: "sim" }).success).toBe(false);
+  });
+
+  it("RN6: motivo de 3 a 200 caracteres (casos 10 e 11)", () => {
+    const comMotivo = (motivo: string) => criarBloqueioSchema.safeParse({ ...BLOQUEIO_VALIDO, motivo }).success;
+
+    expect(comMotivo("")).toBe(false);
+    expect(comMotivo("ab")).toBe(false);
+    expect(comMotivo("abc")).toBe(true);
+    expect(comMotivo("a".repeat(200))).toBe(true);
+    expect(comMotivo("a".repeat(201))).toBe(false);
+    expect(comMotivo("a".repeat(300))).toBe(false);
+  });
+
+  it("motivo só com espaços não vale, e o valor gravado vem sem espaços nas pontas", () => {
+    expect(criarBloqueioSchema.safeParse({ ...BLOQUEIO_VALIDO, motivo: "     " }).success).toBe(false);
+
+    const resultado = criarBloqueioSchema.safeParse({ ...BLOQUEIO_VALIDO, motivo: "  Reforma  " });
+    expect(resultado.success && resultado.data.motivo).toBe("Reforma");
+  });
+
+  it("exige casaId em formato de ULID e datas reais do calendário", () => {
+    expect(criarBloqueioSchema.safeParse({ ...BLOQUEIO_VALIDO, casaId: "abc" }).success).toBe(false);
+    expect(criarBloqueioSchema.safeParse({ ...BLOQUEIO_VALIDO, inicio: "2026-02-30" }).success).toBe(false);
+    expect(criarBloqueioSchema.safeParse({ ...BLOQUEIO_VALIDO, fim: "15/12/2026" }).success).toBe(false);
+  });
+
+  it("não valida a ordem das datas nem o tamanho do período: isso é regra de negócio (422)", () => {
+    expect(criarBloqueioSchema.safeParse({ ...BLOQUEIO_VALIDO, inicio: "2026-12-15", fim: "2026-12-10" }).success).toBe(true);
+  });
+
+  it("recusa campo obrigatório ausente", () => {
+    for (const campo of ["casaId", "inicio", "fim", "motivo"] as const) {
+      const { [campo]: _removido, ...resto } = BLOQUEIO_VALIDO;
+      expect(criarBloqueioSchema.safeParse(resto).success).toBe(false);
+    }
+  });
+});
+
+describe("consultaBloqueiosSchema (UC-A05)", () => {
+  it("todos os filtros são opcionais", () => {
+    expect(consultaBloqueiosSchema.safeParse({}).success).toBe(true);
+    expect(consultaBloqueiosSchema.safeParse({ casaId: ULID_VALIDO, de: "2026-12-01", ate: "2027-01-31" }).success).toBe(true);
+  });
+
+  it("recusa filtro malformado", () => {
+    expect(consultaBloqueiosSchema.safeParse({ casaId: "x" }).success).toBe(false);
+    expect(consultaBloqueiosSchema.safeParse({ de: "ontem" }).success).toBe(false);
+    expect(consultaBloqueiosSchema.safeParse({ casaId: "" }).success).toBe(false);
+  });
+});
+
+describe("ehUlid", () => {
+  it("reconhece um ULID e recusa o resto", () => {
+    expect(ehUlid(ULID_VALIDO)).toBe(true);
+    expect(ehUlid("upload")).toBe(false);
+    expect(ehUlid("")).toBe(false);
+    expect(ehUlid(`${ULID_VALIDO}A`)).toBe(false);
   });
 });

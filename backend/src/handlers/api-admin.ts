@@ -13,6 +13,7 @@
  * - `GET /api/admin/casas`, `GET /api/admin/casas/{casaId}` — UC-A02
  * - `DELETE /api/admin/casas/{casaId}` — UC-A02 (fecha o CRUD)
  * - `POST /api/admin/casas/{casaId}/fotos/upload` — UC-A03 (presigned POST)
+ * - `POST`/`GET /api/admin/bloqueios`, `DELETE /api/admin/bloqueios/{bloqueioId}` — UC-A05
  * - `PUT .../fotos/ordem`, `PUT`/`DELETE .../fotos/{fotoId}` — UC-A03 (gestão da galeria)
  * - `POST /api/admin/casas/{casaId}/fotos` — UC-A03 (registro com verificação de
  *   magic number)
@@ -36,11 +37,11 @@ import {
   casaEntradaSchema,
   construirChaveFoto,
   editarFotoSchema,
+  ehUlid,
   fotoUploadSchema,
   ordemFotosSchema,
   precosEdicaoSchema,
   registrarFotoSchema,
-  ulidSchema,
   validarPrecosSchema,
   type Casa,
   type Foto,
@@ -50,6 +51,7 @@ import {
 
 import { detectarTipoPorMagicNumber, extrairDimensoes } from "../domain/fotos";
 import { editarFoto, excluirFoto, reordenarFotos } from "../domain/galeria";
+import { criarBloqueioHandler, listarBloqueiosHandler, removerBloqueioHandler } from "./admin-bloqueios";
 import { avaliarCompletudeParaAtivar, ehEdicaoDeSlugPermitida } from "../domain/casas";
 import { formatarInstanteIso, hojeEmSaoPaulo } from "../domain/datas";
 import { calcularCotacao, ehErroCotacao, validarConfigPrecos } from "../domain/precos";
@@ -72,7 +74,7 @@ import {
   substituirFotos,
 } from "../lib/db";
 import { ErroHttp } from "../lib/erros";
-import { decodificarCorpo, respostaErro, respostaJson } from "../lib/http";
+import { lerCorpoJson, respostaErro, respostaJson } from "../lib/http";
 import { apagarObjeto, criarPresignedPostFoto, lerInicioObjeto, obterMetadadosObjeto } from "../lib/s3";
 
 const ROTA_CASA_POR_ID = /^\/api\/admin\/casas\/([^/]+)$/;
@@ -81,19 +83,9 @@ const ROTA_UPLOAD_FOTO = /^\/api\/admin\/casas\/([^/]+)\/fotos\/upload$/;
 const ROTA_FOTOS = /^\/api\/admin\/casas\/([^/]+)\/fotos$/;
 const ROTA_ORDEM_FOTOS = /^\/api\/admin\/casas\/([^/]+)\/fotos\/ordem$/;
 const ROTA_FOTO_POR_ID = /^\/api\/admin\/casas\/([^/]+)\/fotos\/([^/]+)$/;
+const ROTA_BLOQUEIO_POR_ID = /^\/api\/admin\/bloqueios\/([^/]+)$/;
 const ROTA_PRECOS = /^\/api\/admin\/casas\/([^/]+)\/precos$/;
 const ROTA_PRECOS_VALIDAR = /^\/api\/admin\/casas\/([^/]+)\/precos\/validar$/;
-
-/** Mesma ordem de grandeza dos campos de texto de `casaEntradaSchema`
- * (`descricao`, `regras`, `comoChegar`, 10.000 chars cada) mais a margem dos
- * campos estruturados (camas, distâncias). Compartilhado por `POST` e `PUT`:
- * os dois recebem o mesmo corpo. */
-const TAMANHO_MAX_CORPO_CASA_BYTES = 64 * 1024;
-
-/** O `fotoId` vem da URL; se nem tem o formato de um ULID, não existe. */
-function ehUlid(valor: string): boolean {
-  return ulidSchema.safeParse(valor).success;
-}
 
 let verificadorAdmin: VerificadorAdmin | undefined;
 
@@ -121,6 +113,16 @@ export async function handler(
 
     if (metodo === "POST" && caminho === "/api/admin/casas") {
       return await criarCasaHandler(evento, identidade);
+    }
+
+    if (caminho === "/api/admin/bloqueios") {
+      if (metodo === "POST") return await criarBloqueioHandler(evento, identidade);
+      if (metodo === "GET") return await listarBloqueiosHandler(evento);
+    }
+
+    const bloqueioMatch = metodo === "DELETE" ? ROTA_BLOQUEIO_POR_ID.exec(caminho) : null;
+    if (bloqueioMatch !== null) {
+      return await removerBloqueioHandler(bloqueioMatch[1] as string);
     }
 
     if (metodo === "GET" && caminho === "/api/admin/casas") {
@@ -190,31 +192,6 @@ export async function handler(
       return respostaErro(erro.statusCode, erro.codigo, erro.message, erro.detalhes);
     }
     throw erro;
-  }
-}
-
-/** `undefined` + resposta de erro já pronta quando o corpo falha; o JSON cru
- * quando passa. Compartilhado por `POST` e `PUT` — os dois recebem o mesmo
- * tipo de corpo e o mesmo limite de tamanho. */
-function lerCorpoJson(
-  evento: APIGatewayProxyEventV2,
-): { dados: unknown } | { resposta: APIGatewayProxyStructuredResultV2 } {
-  const corpoBruto = decodificarCorpo(evento);
-  if (corpoBruto === undefined) {
-    return {
-      resposta: respostaErro(400, "ENTRADA_INVALIDA", "Corpo da requisição ausente ou inválido."),
-    };
-  }
-  if (Buffer.byteLength(corpoBruto, "utf8") > TAMANHO_MAX_CORPO_CASA_BYTES) {
-    return { resposta: respostaErro(413, "PAYLOAD_MUITO_GRANDE", "Corpo da requisição excede o limite.") };
-  }
-
-  try {
-    return { dados: JSON.parse(corpoBruto) };
-  } catch {
-    return {
-      resposta: respostaErro(400, "ENTRADA_INVALIDA", "Corpo da requisição não é um JSON válido."),
-    };
   }
 }
 
