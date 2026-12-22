@@ -13,6 +13,7 @@
  * - `GET /api/admin/casas`, `GET /api/admin/casas/{casaId}` — UC-A02
  * - `DELETE /api/admin/casas/{casaId}` — UC-A02 (fecha o CRUD)
  * - `POST /api/admin/casas/{casaId}/fotos/upload` — UC-A03 (presigned POST)
+ * - `PUT .../fotos/ordem`, `PUT`/`DELETE .../fotos/{fotoId}` — UC-A03 (gestão da galeria)
  * - `POST /api/admin/casas/{casaId}/fotos` — UC-A03 (esta entrega, registro
  *   com verificação de magic number; ordem/edição/exclusão ainda não têm rota)
  * - `GET`/`PUT /api/admin/casas/{casaId}/precos` e `POST .../precos/validar` — UC-A04
@@ -34,9 +35,12 @@ import {
   casaEdicaoSchema,
   casaEntradaSchema,
   construirChaveFoto,
+  editarFotoSchema,
   fotoUploadSchema,
+  ordemFotosSchema,
   precosEdicaoSchema,
   registrarFotoSchema,
+  ulidSchema,
   validarPrecosSchema,
   type Casa,
   type Foto,
@@ -45,6 +49,7 @@ import {
 } from "@recanto/shared";
 
 import { detectarTipoPorMagicNumber, extrairDimensoes } from "../domain/fotos";
+import { editarFoto, excluirFoto, reordenarFotos } from "../domain/galeria";
 import { avaliarCompletudeParaAtivar, ehEdicaoDeSlugPermitida } from "../domain/casas";
 import { formatarInstanteIso, hojeEmSaoPaulo } from "../domain/datas";
 import { calcularCotacao, ehErroCotacao, validarConfigPrecos } from "../domain/precos";
@@ -64,6 +69,7 @@ import {
   obterPrecosArmazenados,
   registrarFoto,
   salvarPrecos,
+  substituirFotos,
 } from "../lib/db";
 import { ErroHttp } from "../lib/erros";
 import { decodificarCorpo, respostaErro, respostaJson } from "../lib/http";
@@ -73,6 +79,8 @@ const ROTA_CASA_POR_ID = /^\/api\/admin\/casas\/([^/]+)$/;
 const ROTA_STATUS_CASA = /^\/api\/admin\/casas\/([^/]+)\/status$/;
 const ROTA_UPLOAD_FOTO = /^\/api\/admin\/casas\/([^/]+)\/fotos\/upload$/;
 const ROTA_FOTOS = /^\/api\/admin\/casas\/([^/]+)\/fotos$/;
+const ROTA_ORDEM_FOTOS = /^\/api\/admin\/casas\/([^/]+)\/fotos\/ordem$/;
+const ROTA_FOTO_POR_ID = /^\/api\/admin\/casas\/([^/]+)\/fotos\/([^/]+)$/;
 const ROTA_PRECOS = /^\/api\/admin\/casas\/([^/]+)\/precos$/;
 const ROTA_PRECOS_VALIDAR = /^\/api\/admin\/casas\/([^/]+)\/precos\/validar$/;
 
@@ -81,6 +89,11 @@ const ROTA_PRECOS_VALIDAR = /^\/api\/admin\/casas\/([^/]+)\/precos\/validar$/;
  * campos estruturados (camas, distâncias). Compartilhado por `POST` e `PUT`:
  * os dois recebem o mesmo corpo. */
 const TAMANHO_MAX_CORPO_CASA_BYTES = 64 * 1024;
+
+/** O `fotoId` vem da URL; se nem tem o formato de um ULID, não existe. */
+function ehUlid(valor: string): boolean {
+  return ulidSchema.safeParse(valor).success;
+}
 
 let verificadorAdmin: VerificadorAdmin | undefined;
 
@@ -130,6 +143,21 @@ export async function handler(
     if (fotosMatch !== null) {
       const casaId = fotosMatch[1] as string;
       return await registrarFotoHandler(evento, casaId, identidade);
+    }
+
+    const ordemFotosMatch = metodo === "PUT" ? ROTA_ORDEM_FOTOS.exec(caminho) : null;
+    if (ordemFotosMatch !== null) {
+      const casaId = ordemFotosMatch[1] as string;
+      return await reordenarFotosHandler(evento, casaId, identidade);
+    }
+
+    const fotoMatch =
+      metodo === "PUT" || metodo === "DELETE" ? ROTA_FOTO_POR_ID.exec(caminho) : null;
+    if (fotoMatch !== null) {
+      const casaId = fotoMatch[1] as string;
+      const fotoId = fotoMatch[2] as string;
+      if (metodo === "PUT") return await editarFotoHandler(evento, casaId, fotoId, identidade);
+      return await excluirFotoHandler(casaId, fotoId, identidade);
     }
 
     const precosMatch = metodo === "GET" || metodo === "PUT" ? ROTA_PRECOS.exec(caminho) : null;
@@ -557,6 +585,130 @@ async function registrarFotoHandler(
   return respostaJson(201, novaFoto);
 }
 
+/**
+ * `PUT /api/admin/casas/{casaId}/fotos/ordem` (UC-A03, A3): salva a nova ordem
+ * numa única escrita. A lista precisa ser exatamente o conjunto de fotos da
+ * casa (ver `reordenarFotos`); caso contrário `400`, sem gravar nada.
+ * Responde com a galeria inteira, já com as ordens reescritas de 10 em 10.
+ */
+async function reordenarFotosHandler(
+  evento: APIGatewayProxyEventV2,
+  casaId: string,
+  identidade: Identidade,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const corpo = lerCorpoJson(evento);
+  if ("resposta" in corpo) return corpo.resposta;
+
+  const entrada = ordemFotosSchema.safeParse(corpo.dados);
+  if (!entrada.success) {
+    return respostaErro(400, "ENTRADA_INVALIDA", "Lista de fotos inválida.", {
+      campos: ["ordem"],
+    });
+  }
+
+  const casa = await obterCasa(casaId);
+  if (casa === undefined) {
+    return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
+  }
+
+  const resultado = reordenarFotos(casa.fotos, entrada.data.ordem);
+  if (!resultado.ok) {
+    return respostaErro(
+      400,
+      "ENTRADA_INVALIDA",
+      "A lista deve conter todas as fotos da casa, cada uma uma única vez.",
+      { campos: ["ordem"] },
+    );
+  }
+
+  await substituirFotos(
+    casaId,
+    resultado.fotos,
+    casa.versao,
+    formatarInstanteIso(new Date()),
+    identidade.sub,
+  );
+  return respostaJson(200, { fotos: resultado.fotos });
+}
+
+/**
+ * `PUT /api/admin/casas/{casaId}/fotos/{fotoId}` (UC-A03, A4/A5): altera texto
+ * alternativo, legenda e/ou foto principal. Marcar principal desmarca a
+ * anterior na mesma escrita (RN7, em `editarFoto`).
+ *
+ * `fotoId` fora do formato ULID dá o mesmo 404 de uma foto que não existe: o
+ * valor vem da URL e não precisa chegar ao banco para saber que não casa com
+ * nada.
+ */
+async function editarFotoHandler(
+  evento: APIGatewayProxyEventV2,
+  casaId: string,
+  fotoId: string,
+  identidade: Identidade,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const corpo = lerCorpoJson(evento);
+  if ("resposta" in corpo) return corpo.resposta;
+
+  const entrada = editarFotoSchema.safeParse(corpo.dados);
+  if (!entrada.success) {
+    return respostaErro(400, "ENTRADA_INVALIDA", "Dados da foto inválidos.", {
+      campos: entrada.error.issues.map((problema) => problema.path.join(".")),
+    });
+  }
+
+  const casa = await obterCasa(casaId);
+  if (casa === undefined) {
+    return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
+  }
+
+  const fotos = ehUlid(fotoId) ? editarFoto(casa.fotos, fotoId, entrada.data) : undefined;
+  if (fotos === undefined) {
+    return respostaErro(404, "NAO_ENCONTRADO", "Foto não encontrada.");
+  }
+
+  await substituirFotos(casaId, fotos, casa.versao, formatarInstanteIso(new Date()), identidade.sub);
+  return respostaJson(200, { fotos });
+}
+
+/**
+ * `DELETE /api/admin/casas/{casaId}/fotos/{fotoId}` (UC-A03, A6): remove a foto
+ * do item da casa e depois apaga o objeto do S3.
+ *
+ * A ordem importa: primeiro o banco, depois o S3. Se o S3 falhar (E10), sobra
+ * um objeto órfão que não é referenciado por nada — custa frações de centavo.
+ * Na ordem inversa, uma falha do banco deixaria a casa apontando para um
+ * arquivo que já não existe, e a vitrine mostraria imagem quebrada.
+ *
+ * Excluir a principal promove a primeira da ordem (RN9/E11), por isso a
+ * resposta traz a galeria inteira.
+ */
+async function excluirFotoHandler(
+  casaId: string,
+  fotoId: string,
+  identidade: Identidade,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const casa = await obterCasa(casaId);
+  if (casa === undefined) {
+    return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
+  }
+
+  const resultado = ehUlid(fotoId) ? excluirFoto(casa.fotos, fotoId) : undefined;
+  if (resultado === undefined) {
+    return respostaErro(404, "NAO_ENCONTRADO", "Foto não encontrada.");
+  }
+
+  await substituirFotos(
+    casaId,
+    resultado.fotos,
+    casa.versao,
+    formatarInstanteIso(new Date()),
+    identidade.sub,
+  );
+  await apagarObjetoBestEffort(resultado.removida.chave);
+
+  return respostaJson(200, { fotos: resultado.fotos });
+}
+
 /** `apagarObjeto` é best-effort nesta rota (E5): a resposta `400
  * ARQUIVO_INVALIDO` não pode depender de o S3 confirmar a exclusão — ver o
  * comentário de `lib/s3.ts#apagarObjeto`. */
@@ -662,6 +814,8 @@ async function excluirCasaHandler(casaId: string): Promise<APIGatewayProxyStruct
 
   await excluirCasa(casaExistente);
   await apagarHistoricoPrecos(casaId);
+  // Sem isto, cada casa excluída deixaria suas fotos órfãs no S3 para sempre.
+  await Promise.all(casaExistente.fotos.map((foto) => apagarObjetoBestEffort(foto.chave)));
 
   return respostaJson(200, { casaId });
 }

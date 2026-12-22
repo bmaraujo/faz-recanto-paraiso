@@ -25,6 +25,7 @@ import { z } from "zod";
 import { comodidadeSchema } from "../comodidades";
 import {
   ESTADOS_CASA,
+  LIMITE_FOTOS_POR_CASA,
   SLUG_REGEX,
   SLUG_TAMANHO_MAXIMO,
   SLUG_TAMANHO_MINIMO,
@@ -156,6 +157,36 @@ export const registrarFotoSchema = z.object({
 });
 
 export type RegistrarFoto = z.infer<typeof registrarFotoSchema>;
+
+/**
+ * `PUT /api/admin/casas/{casaId}/fotos/ordem` (UC-A03, A3): a lista completa
+ * dos `fotoId` na ordem desejada. Só a forma é validada aqui; que a lista
+ * seja exatamente o conjunto de fotos da casa depende do banco e é regra do
+ * domínio (`reordenarFotos`).
+ */
+export const ordemFotosSchema = z.object({
+  ordem: z.array(ulidSchema).max(LIMITE_FOTOS_POR_CASA),
+});
+
+export type OrdemFotos = z.infer<typeof ordemFotosSchema>;
+
+/**
+ * `PUT /api/admin/casas/{casaId}/fotos/{fotoId}` (UC-A03, A4 e A5): todos os
+ * campos são opcionais porque o admin salva um campo por vez, ao sair do foco
+ * (A5). Corpo vazio não altera nada e é recusado. `legenda` aceita string
+ * vazia (limpar a legenda); `textoAlternativo` não (RN5).
+ */
+export const editarFotoSchema = z
+  .object({
+    textoAlternativo: z.string().min(1).max(300).optional(),
+    legenda: z.string().max(300).optional(),
+    principal: z.boolean().optional(),
+  })
+  .refine((corpo) => Object.values(corpo).some((valor) => valor !== undefined), {
+    message: "Informe ao menos um campo para alterar.",
+  });
+
+export type EditarFoto = z.infer<typeof editarFotoSchema>;
 
 /** Uma foto embutida no item da casa — este schema existe para
  * `casaArmazenadaSchema` validar o que já estiver persistido e para o

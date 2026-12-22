@@ -11,6 +11,8 @@ import {
   entradaCotacaoPublicaSchema,
   fotoUploadSchema,
   periodoPrecoSchema,
+  editarFotoSchema,
+  ordemFotosSchema,
   registrarFotoSchema,
   ulidSchema,
 } from "../src/index";
@@ -601,5 +603,62 @@ describe("registrarFotoSchema (UC-A03)", () => {
     const { chave: _c, ...semChave } = REGISTRO_VALIDO;
     expect(registrarFotoSchema.safeParse(semChave).success).toBe(false);
     expect(registrarFotoSchema.safeParse({ ...REGISTRO_VALIDO, chave: "" }).success).toBe(false);
+  });
+});
+
+describe("ordemFotosSchema (UC-A03, A3)", () => {
+  const ID = "01HQFT00000000000000000001";
+
+  it("aceita uma lista de ULIDs e a lista vazia", () => {
+    expect(ordemFotosSchema.safeParse({ ordem: [ID] }).success).toBe(true);
+    expect(ordemFotosSchema.safeParse({ ordem: [] }).success).toBe(true);
+  });
+
+  it("recusa ausência, tipo errado e ids que não são ULID", () => {
+    expect(ordemFotosSchema.safeParse({}).success).toBe(false);
+    expect(ordemFotosSchema.safeParse({ ordem: ID }).success).toBe(false);
+    expect(ordemFotosSchema.safeParse({ ordem: ["abc"] }).success).toBe(false);
+  });
+
+  it("limita a 40 itens (RN1): 40 passa, 41 não", () => {
+    const ids = (n: number): string[] =>
+      Array.from({ length: n }, (_v, i) => `01HQFT${String(i).padStart(20, "0")}`);
+
+    expect(ordemFotosSchema.safeParse({ ordem: ids(40) }).success).toBe(true);
+    expect(ordemFotosSchema.safeParse({ ordem: ids(41) }).success).toBe(false);
+  });
+});
+
+describe("editarFotoSchema (UC-A03, A4/A5)", () => {
+  it("aceita um campo só, como o salvamento ao sair do foco (A5)", () => {
+    expect(editarFotoSchema.safeParse({ legenda: "Fachada" }).success).toBe(true);
+    expect(editarFotoSchema.safeParse({ textoAlternativo: "Casa de madeira" }).success).toBe(true);
+    expect(editarFotoSchema.safeParse({ principal: true }).success).toBe(true);
+  });
+
+  it("legenda vazia é válida (limpar a legenda); texto alternativo vazio não (RN5)", () => {
+    expect(editarFotoSchema.safeParse({ legenda: "" }).success).toBe(true);
+    expect(editarFotoSchema.safeParse({ textoAlternativo: "" }).success).toBe(false);
+  });
+
+  it("principal: false é um valor informado, não ausência", () => {
+    expect(editarFotoSchema.safeParse({ principal: false }).success).toBe(true);
+  });
+
+  it("recusa corpo vazio e corpo só com campos desconhecidos (nada a alterar)", () => {
+    expect(editarFotoSchema.safeParse({}).success).toBe(false);
+    expect(editarFotoSchema.safeParse({ chave: "midia/casas/x/y.webp" }).success).toBe(false);
+  });
+
+  it("descarta campos desconhecidos em vez de repassá-los (chave não pode ser trocada)", () => {
+    const resultado = editarFotoSchema.safeParse({ legenda: "x", chave: "outra", fotoId: "y" });
+
+    expect(resultado.success && resultado.data).toEqual({ legenda: "x" });
+  });
+
+  it("respeita o limite de 300 caracteres", () => {
+    expect(editarFotoSchema.safeParse({ legenda: "a".repeat(300) }).success).toBe(true);
+    expect(editarFotoSchema.safeParse({ legenda: "a".repeat(301) }).success).toBe(false);
+    expect(editarFotoSchema.safeParse({ textoAlternativo: "a".repeat(301) }).success).toBe(false);
   });
 });

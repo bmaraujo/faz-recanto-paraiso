@@ -823,3 +823,45 @@ export async function registrarFoto(
     throw erro;
   }
 }
+
+/**
+ * `PUT .../fotos/ordem`, `PUT .../fotos/{fotoId}` e `DELETE .../fotos/{fotoId}`
+ * (UC-A03): substitui o array de fotos inteiro e incrementa `versao`.
+ *
+ * Diferente de `registrarFoto`, sem a condição de `size(fotos)`: estas três
+ * operações nunca aumentam o número de fotos, então RN1 não está em jogo. A
+ * condição de versão é o que protege de duas abas editando a galeria ao mesmo
+ * tempo — sem ela, a segunda gravação desfaria a primeira (ex.: reviver uma
+ * foto recém-excluída, cujo objeto o S3 já apagou).
+ */
+export async function substituirFotos(
+  casaId: string,
+  fotos: Foto[],
+  versaoAnterior: number,
+  agora: string,
+  atualizadoPor: string,
+): Promise<void> {
+  try {
+    await documentoDb.send(
+      new UpdateCommand({
+        TableName: nomeTabela(),
+        Key: chaveCasa(casaId),
+        ConditionExpression: "attribute_exists(PK) AND versao = :versaoAnterior",
+        UpdateExpression:
+          "SET fotos = :fotos, versao = versao + :um, publicacaoPendente = :pendente, " +
+          "atualizadoEm = :agora, atualizadoPor = :por",
+        ExpressionAttributeValues: {
+          ":versaoAnterior": versaoAnterior,
+          ":fotos": fotos,
+          ":um": 1,
+          ":pendente": true,
+          ":agora": agora,
+          ":por": atualizadoPor,
+        },
+      }),
+    );
+  } catch (erro) {
+    if (erro instanceof ConditionalCheckFailedException) throw erroConflitoVersao();
+    throw erro;
+  }
+}
