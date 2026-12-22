@@ -670,7 +670,8 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     UC-A14, UC-P01, fases e ADR-001/009 foram anotados.
 76. **Astro 6, não 7.** O Astro 7 exige Node ≥ 22.23.4 e a máquina tem 22.15.1.
     Consequência: o `npm audit` mostra `astro` (crítico) e `sharp` (alto) sem
-    correção até migrar para o 7. Os alertas de `vite` e `cross-spawn` já existiam
+    correção até migrar para o 7 (rastreado na issue #26; os advisories são de
+    recursos que o site não usa, conferido por `grep`). Os alertas de `vite` e `cross-spawn` já existiam
     no `main` e não são desta entrega. Não usar `npm audit fix`: ele subiu o
     `aws-cdk-lib` (2.273 → 2.279) e quebrou o snapshot da infra.
 77. **Detalhe da casa = um shell reescrito.** `/casas/<slug>` → `/detalhe-da-casa/`
@@ -683,6 +684,10 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     Regras de slug moveram para `dominio/slug.ts` (reexportadas de `casas.ts`).
 79. **Rótulos em pt-BR ficam no site** (`lib/rotulos.ts`), com `satisfies Record<...>`:
     um código novo de comodidade/cama no `shared` sem rótulo quebra o typecheck.
+80. **Soft-404 do detalhe recebe `noindex` no cliente** (`lib/seo.ts`) e a config do
+    WhatsApp é repetida sozinha 2 vezes e ao voltar para a aba
+    (`lib/useConfigPublica.ts`), vindo da revisão do PR #25. Os hooks não têm teste
+    automatizado (sem DOM no ambiente de teste); o `definirNoindex` tem.
 
 ---
 

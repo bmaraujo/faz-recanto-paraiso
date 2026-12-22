@@ -11,11 +11,13 @@
 import { useEffect, useMemo } from "preact/hooks";
 import type { CasaPublicaDetalhe } from "@recanto/shared";
 
-import { ErroApi, obterCasa, obterConfigPublica } from "../../lib/api";
+import { ErroApi, obterCasa } from "../../lib/api";
 import { formatarCapacidade } from "../../lib/formato";
 import { extrairSlugDoCaminho } from "../../lib/rotas";
+import { definirNoindex } from "../../lib/seo";
 import { contar, descreverCama, rotuloComodidade } from "../../lib/rotulos";
-import { useRecurso } from "../../lib/useRecurso";
+import { useConfigPublica } from "../../lib/useConfigPublica";
+import { useRecurso, type EstadoRecurso } from "../../lib/useRecurso";
 import { definirContextoWhatsApp, montarMensagem, montarUrlWhatsApp } from "../../lib/whatsapp";
 import { Carregando, Erro } from "./Estados";
 import { Galeria } from "./Galeria";
@@ -46,6 +48,10 @@ function usarCabecalhoDaCasa(casa: CasaPublicaDetalhe | undefined): void {
   }, [casa]);
 }
 
+function ehNaoEncontrada(estado: EstadoRecurso<CasaPublicaDetalhe>): boolean {
+  return estado.situacao === "erro" && estado.erro instanceof ErroApi && estado.erro.tipo === "NAO_ENCONTRADO";
+}
+
 export function DetalheCasa() {
   const slug = useMemo(() => extrairSlugDoCaminho(window.location.pathname), []);
 
@@ -56,16 +62,18 @@ export function DetalheCasa() {
   const casa = estado.situacao === "ok" ? estado.dados : undefined;
   usarCabecalhoDaCasa(casa);
 
+  // Casa inexistente é servida com HTTP 200 (shell); o noindex evita soft-404 no Google.
+  const naoEncontrada = ehNaoEncontrada(estado);
+  useEffect(() => {
+    definirNoindex(document, naoEncontrada);
+  }, [naoEncontrada]);
+
   // O número do WhatsApp só importa para o botão; falhar aqui não deve derrubar a página.
-  const { estado: estadoConfig } = useRecurso(obterConfigPublica, []);
+  const estadoConfig = useConfigPublica();
 
   if (estado.situacao === "carregando") return <Carregando />;
   if (estado.situacao === "erro") {
-    return estado.erro instanceof ErroApi && estado.erro.tipo === "NAO_ENCONTRADO" ? (
-      <NaoEncontrada />
-    ) : (
-      <Erro erro={estado.erro} aoTentarNovamente={tentarNovamente} />
-    );
+    return naoEncontrada ? <NaoEncontrada /> : <Erro erro={estado.erro} aoTentarNovamente={tentarNovamente} />;
   }
   if (casa === undefined) return null;
 

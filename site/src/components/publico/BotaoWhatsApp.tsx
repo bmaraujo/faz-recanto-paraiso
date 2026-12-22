@@ -5,8 +5,7 @@
  */
 import { useEffect, useState } from "preact/hooks";
 
-import { obterConfigPublica } from "../../lib/api";
-import { useRecurso } from "../../lib/useRecurso";
+import { useConfigPublica } from "../../lib/useConfigPublica";
 import {
   assinarContextoWhatsApp,
   lerContextoWhatsApp,
@@ -21,7 +20,7 @@ interface Props {
 }
 
 export function BotaoWhatsApp({ contextoInicial }: Props) {
-  const { estado } = useRecurso(obterConfigPublica, []);
+  const estado = useConfigPublica();
   const [contexto, definirContexto] = useState<ContextoWhatsApp>(() =>
     lerContextoWhatsApp().tipo === "casa" ? lerContextoWhatsApp() : { tipo: contextoInicial },
   );
