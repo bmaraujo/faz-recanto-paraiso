@@ -662,3 +662,20 @@ describe("editarFotoSchema (UC-A03, A4/A5)", () => {
     expect(editarFotoSchema.safeParse({ textoAlternativo: "a".repeat(301) }).success).toBe(false);
   });
 });
+
+describe("texto alternativo só com espaços (RN5)", () => {
+  it("editarFotoSchema recusa \"   \" e grava o valor sem espaços nas pontas", () => {
+    expect(editarFotoSchema.safeParse({ textoAlternativo: "   " }).success).toBe(false);
+
+    const resultado = editarFotoSchema.safeParse({ textoAlternativo: "  Varanda  " });
+    expect(resultado.success && resultado.data.textoAlternativo).toBe("Varanda");
+  });
+
+  it("registrarFotoSchema recusa \"   \" e grava o valor sem espaços nas pontas", () => {
+    const base = { chave: "midia/casas/X/y.webp" };
+    expect(registrarFotoSchema.safeParse({ ...base, textoAlternativo: "   " }).success).toBe(false);
+
+    const resultado = registrarFotoSchema.safeParse({ ...base, textoAlternativo: "  Fachada " });
+    expect(resultado.success && resultado.data.textoAlternativo).toBe("Fachada");
+  });
+});

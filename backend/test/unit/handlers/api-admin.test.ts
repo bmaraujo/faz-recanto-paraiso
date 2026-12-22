@@ -1357,6 +1357,114 @@ describe("DELETE /api/admin/casas/{casaId}/fotos/{fotoId} (UC-A03, A6)", () => {
   });
 });
 
+describe("conflito de versão na galeria: releitura e nova tentativa", () => {
+  const rota = (n: number): string => `/api/admin/casas/${CASA_ID}/fotos/${idFoto(n)}`;
+  const conflito = (): ErroHttp => new ErroHttp(409, "CONFLITO_VERSAO", "Recarregue.");
+
+  beforeEach(() => {
+    obterCasa.mockResolvedValue(CASA_COM_FOTOS);
+  });
+
+  it("um conflito é absorvido: relê a casa, regrava com a versão nova e responde 200", async () => {
+    obterCasa
+      .mockResolvedValueOnce({ ...CASA_COM_FOTOS, versao: 3 })
+      .mockResolvedValueOnce({ ...CASA_COM_FOTOS, versao: 4 });
+    substituirFotos.mockRejectedValueOnce(conflito()).mockResolvedValueOnce(undefined);
+
+    const resposta = await handler(eventoFoto("PUT", rota(1), { legenda: "Nova" }));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(obterCasa).toHaveBeenCalledTimes(2);
+    expect(substituirFotos).toHaveBeenCalledTimes(2);
+    expect(substituirFotos.mock.calls.map((chamada) => chamada[2])).toEqual([3, 4]);
+  });
+
+  it("reaplica sobre os dados relidos: a alteração concorrente não é desfeita", async () => {
+    const fotoOutraAbaEditou = { ...foto(2, 20), legenda: "Editada pela outra gravação" };
+    obterCasa.mockResolvedValueOnce(CASA_COM_FOTOS).mockResolvedValueOnce({
+      ...CASA_COM_FOTOS,
+      versao: 4,
+      fotos: [foto(1, 10, true), fotoOutraAbaEditou, foto(3, 30)],
+    });
+    substituirFotos.mockRejectedValueOnce(conflito()).mockResolvedValueOnce(undefined);
+
+    await handler(eventoFoto("PUT", rota(1), { textoAlternativo: "Novo texto" }));
+
+    const gravadas = substituirFotos.mock.calls[1]?.[1] as Foto[];
+    expect(gravadas[0]?.textoAlternativo).toBe("Novo texto");
+    expect(gravadas[1]?.legenda).toBe("Editada pela outra gravação");
+  });
+
+  it("conflito persistente esgota 3 tentativas e responde 409", async () => {
+    substituirFotos.mockRejectedValue(conflito());
+
+    const resposta = await handler(eventoFoto("PUT", rota(1), { legenda: "x" }));
+
+    expect(resposta.statusCode).toBe(409);
+    expect(JSON.parse(resposta.body as string)).toMatchObject({ erro: "CONFLITO_VERSAO" });
+    expect(substituirFotos).toHaveBeenCalledTimes(3);
+    expect(obterCasa).toHaveBeenCalledTimes(3);
+  });
+
+  it("se a foto sumiu entre as tentativas, a releitura responde 404 em vez de regravar", async () => {
+    obterCasa.mockResolvedValueOnce(CASA_COM_FOTOS).mockResolvedValueOnce({
+      ...CASA_COM_FOTOS,
+      versao: 4,
+      fotos: [foto(1, 10, true), foto(3, 30)],
+    });
+    substituirFotos.mockRejectedValueOnce(conflito());
+
+    const resposta = await handler(eventoFoto("PUT", rota(2), { legenda: "x" }));
+
+    expect(resposta.statusCode).toBe(404);
+    expect(substituirFotos).toHaveBeenCalledTimes(1);
+  });
+
+  it("a ordem enviada deixa de valer se uma foto foi excluída no meio: 400, sem regravar", async () => {
+    obterCasa.mockResolvedValueOnce(CASA_COM_FOTOS).mockResolvedValueOnce({
+      ...CASA_COM_FOTOS,
+      versao: 4,
+      fotos: [foto(1, 10, true), foto(3, 30)],
+    });
+    substituirFotos.mockRejectedValueOnce(conflito());
+
+    const resposta = await handler(
+      eventoFoto("PUT", `/api/admin/casas/${CASA_ID}/fotos/ordem`, {
+        ordem: [idFoto(3), idFoto(2), idFoto(1)],
+      }),
+    );
+
+    expect(resposta.statusCode).toBe(400);
+    expect(substituirFotos).toHaveBeenCalledTimes(1);
+  });
+
+  it("exclusão com conflito apaga o objeto do S3 uma única vez, só depois de gravar", async () => {
+    substituirFotos.mockRejectedValueOnce(conflito()).mockResolvedValueOnce(undefined);
+
+    const resposta = await handler(eventoFoto("DELETE", rota(2)));
+
+    expect(resposta.statusCode).toBe(200);
+    expect(apagarObjeto).toHaveBeenCalledTimes(1);
+    expect(apagarObjeto).toHaveBeenCalledWith(foto(2, 20).chave);
+  });
+
+  it("erro que não é conflito de versão não é repetido", async () => {
+    substituirFotos.mockRejectedValue(new Error("DynamoDB fora do ar"));
+
+    await expect(handler(eventoFoto("PUT", rota(1), { legenda: "x" }))).rejects.toThrow(
+      "DynamoDB fora do ar",
+    );
+    expect(substituirFotos).toHaveBeenCalledTimes(1);
+  });
+
+  it("texto alternativo só com espaços → 400 (RN5), antes de ler o banco", async () => {
+    const resposta = await handler(eventoFoto("PUT", rota(1), { textoAlternativo: "   " }));
+
+    expect(resposta.statusCode).toBe(400);
+    expect(obterCasa).not.toHaveBeenCalled();
+  });
+});
+
 describe("GET /api/admin/casas/{casaId}/precos (UC-A04)", () => {
   it("devolve a configuração com versao, valido e avisos", async () => {
     const resposta = await handler(eventoPrecos("GET", CASA_ID));

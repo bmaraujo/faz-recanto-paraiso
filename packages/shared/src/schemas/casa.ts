@@ -151,7 +151,7 @@ export type FotoUpload = z.infer<typeof fotoUploadSchema>;
  */
 export const registrarFotoSchema = z.object({
   chave: z.string().min(1).max(500),
-  textoAlternativo: z.string().min(1).max(300),
+  textoAlternativo: z.string().trim().min(1).max(300),
   legenda: z.string().max(300).optional(),
   principal: z.boolean().optional(),
 });
@@ -178,7 +178,7 @@ export type OrdemFotos = z.infer<typeof ordemFotosSchema>;
  */
 export const editarFotoSchema = z
   .object({
-    textoAlternativo: z.string().min(1).max(300).optional(),
+    textoAlternativo: z.string().trim().min(1).max(300).optional(),
     legenda: z.string().max(300).optional(),
     principal: z.boolean().optional(),
   })

@@ -14,8 +14,8 @@
  * - `DELETE /api/admin/casas/{casaId}` — UC-A02 (fecha o CRUD)
  * - `POST /api/admin/casas/{casaId}/fotos/upload` — UC-A03 (presigned POST)
  * - `PUT .../fotos/ordem`, `PUT`/`DELETE .../fotos/{fotoId}` — UC-A03 (gestão da galeria)
- * - `POST /api/admin/casas/{casaId}/fotos` — UC-A03 (esta entrega, registro
- *   com verificação de magic number; ordem/edição/exclusão ainda não têm rota)
+ * - `POST /api/admin/casas/{casaId}/fotos` — UC-A03 (registro com verificação de
+ *   magic number)
  * - `GET`/`PUT /api/admin/casas/{casaId}/precos` e `POST .../precos/validar` — UC-A04
  *   (esta entrega; histórico, restauração, reajuste em % e cópia entre casas ainda
  *   não têm rota)
@@ -585,6 +585,63 @@ async function registrarFotoHandler(
   return respostaJson(201, novaFoto);
 }
 
+/** Quantas vezes uma alteração da galeria é tentada antes de devolver o `409`. */
+const TENTATIVAS_ALTERACAO_GALERIA = 3;
+
+/** O que `alterarGaleria` espera de quem calcula a nova galeria: a galeria nova
+ * (mais um dado extra para a resposta) ou uma resposta de erro pronta. */
+type NovaGaleria<T> =
+  | { fotos: Foto[]; extra: T }
+  | { resposta: APIGatewayProxyStructuredResultV2 };
+
+/**
+ * O esqueleto comum das três rotas de gestão da galeria: ler a casa, calcular a
+ * nova galeria com uma função pura de `domain/galeria.ts` e gravar com a versão
+ * lida. É o único lugar que grava `fotos` por substituição, para que uma rota
+ * futura não esqueça a condição de versão.
+ *
+ * Conflito de versão é tentado de novo, relendo a casa: o admin salva um campo
+ * por vez ao sair do foco (A5), então duas gravações da MESMA aba disputam a
+ * mesma versão. Reler e reaplicar é seguro porque `calcular` é pura e parte
+ * dos dados recém-lidos — se o que o admin pediu deixou de fazer sentido (a
+ * foto foi excluída no meio), o próprio `calcular` responde 404/400. Esgotadas
+ * as tentativas, o `409` sobe ao cliente.
+ *
+ * O cliente não envia a versão que viu, então isto NÃO detecta uma aba
+ * desatualizada: protege contra gravações concorrentes dentro do servidor, e
+ * as validações do domínio (lista de ordem desatualizada → 400, foto excluída
+ * → 404) cobrem os casos perigosos de uma aba velha.
+ */
+async function alterarGaleria<T>(
+  casaId: string,
+  identidade: Identidade,
+  calcular: (fotos: Foto[]) => NovaGaleria<T>,
+): Promise<NovaGaleria<T>> {
+  for (let tentativa = 1; ; tentativa += 1) {
+    const casa = await obterCasa(casaId);
+    if (casa === undefined) {
+      return { resposta: respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.") };
+    }
+
+    const nova = calcular(casa.fotos);
+    if ("resposta" in nova) return nova;
+
+    try {
+      await substituirFotos(
+        casaId,
+        nova.fotos,
+        casa.versao,
+        formatarInstanteIso(new Date()),
+        identidade.sub,
+      );
+      return nova;
+    } catch (erro) {
+      const ehConflito = erro instanceof ErroHttp && erro.codigo === "CONFLITO_VERSAO";
+      if (!ehConflito || tentativa >= TENTATIVAS_ALTERACAO_GALERIA) throw erro;
+    }
+  }
+}
+
 /**
  * `PUT /api/admin/casas/{casaId}/fotos/ordem` (UC-A03, A3): salva a nova ordem
  * numa única escrita. A lista precisa ser exatamente o conjunto de fotos da
@@ -606,28 +663,21 @@ async function reordenarFotosHandler(
     });
   }
 
-  const casa = await obterCasa(casaId);
-  if (casa === undefined) {
-    return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
-  }
-
-  const resultado = reordenarFotos(casa.fotos, entrada.data.ordem);
-  if (!resultado.ok) {
-    return respostaErro(
-      400,
-      "ENTRADA_INVALIDA",
-      "A lista deve conter todas as fotos da casa, cada uma uma única vez.",
-      { campos: ["ordem"] },
-    );
-  }
-
-  await substituirFotos(
-    casaId,
-    resultado.fotos,
-    casa.versao,
-    formatarInstanteIso(new Date()),
-    identidade.sub,
-  );
+  const resultado = await alterarGaleria(casaId, identidade, (fotos) => {
+    const reordenadas = reordenarFotos(fotos, entrada.data.ordem);
+    if (!reordenadas.ok) {
+      return {
+        resposta: respostaErro(
+          400,
+          "ENTRADA_INVALIDA",
+          "A lista deve conter todas as fotos da casa, cada uma uma única vez.",
+          { campos: ["ordem"] },
+        ),
+      };
+    }
+    return { fotos: reordenadas.fotos, extra: undefined };
+  });
+  if ("resposta" in resultado) return resultado.resposta;
   return respostaJson(200, { fotos: resultado.fotos });
 }
 
@@ -656,18 +706,15 @@ async function editarFotoHandler(
     });
   }
 
-  const casa = await obterCasa(casaId);
-  if (casa === undefined) {
-    return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
-  }
-
-  const fotos = ehUlid(fotoId) ? editarFoto(casa.fotos, fotoId, entrada.data) : undefined;
-  if (fotos === undefined) {
-    return respostaErro(404, "NAO_ENCONTRADO", "Foto não encontrada.");
-  }
-
-  await substituirFotos(casaId, fotos, casa.versao, formatarInstanteIso(new Date()), identidade.sub);
-  return respostaJson(200, { fotos });
+  const resultado = await alterarGaleria(casaId, identidade, (fotosAtuais) => {
+    const editadas = ehUlid(fotoId) ? editarFoto(fotosAtuais, fotoId, entrada.data) : undefined;
+    if (editadas === undefined) {
+      return { resposta: respostaErro(404, "NAO_ENCONTRADO", "Foto não encontrada.") };
+    }
+    return { fotos: editadas, extra: undefined };
+  });
+  if ("resposta" in resultado) return resultado.resposta;
+  return respostaJson(200, { fotos: resultado.fotos });
 }
 
 /**
@@ -687,25 +734,16 @@ async function excluirFotoHandler(
   fotoId: string,
   identidade: Identidade,
 ): Promise<APIGatewayProxyStructuredResultV2> {
-  const casa = await obterCasa(casaId);
-  if (casa === undefined) {
-    return respostaErro(404, "NAO_ENCONTRADO", "Casa não encontrada.");
-  }
+  const resultado = await alterarGaleria<Foto>(casaId, identidade, (fotosAtuais) => {
+    const exclusao = ehUlid(fotoId) ? excluirFoto(fotosAtuais, fotoId) : undefined;
+    if (exclusao === undefined) {
+      return { resposta: respostaErro(404, "NAO_ENCONTRADO", "Foto não encontrada.") };
+    }
+    return { fotos: exclusao.fotos, extra: exclusao.removida };
+  });
+  if ("resposta" in resultado) return resultado.resposta;
 
-  const resultado = ehUlid(fotoId) ? excluirFoto(casa.fotos, fotoId) : undefined;
-  if (resultado === undefined) {
-    return respostaErro(404, "NAO_ENCONTRADO", "Foto não encontrada.");
-  }
-
-  await substituirFotos(
-    casaId,
-    resultado.fotos,
-    casa.versao,
-    formatarInstanteIso(new Date()),
-    identidade.sub,
-  );
-  await apagarObjetoBestEffort(resultado.removida.chave);
-
+  await apagarObjetoBestEffort(resultado.extra.chave);
   return respostaJson(200, { fotos: resultado.fotos });
 }
 

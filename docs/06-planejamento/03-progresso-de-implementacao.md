@@ -87,7 +87,7 @@ adiado para a Fase 2, quando UC-A13/UC-P04/UC-P05 precisarem deles de verdade.
 | `domain/casas.ts`, `domain/precos.ts`, `domain/datas.ts` | Reexportam de `@recanto/shared` — nunca duplicam lógica |
 | `domain/fotos.ts` | **Não** é reexport (UC-A03 é só do backend): `detectarTipoPorMagicNumber` (RN13) e `extrairDimensoes` (RN14, via `image-size`) — puras, testadas com buffers reais, zero mock |
 | `lib/db.ts` | Cliente DynamoDB (singleton de módulo), builders de chave, `obterStatusCasa`, `obterCasa`/`listarCasas`/`atualizarCasa`/`alterarStatusCasa`/`excluirCasa`/`existeOcupacaoFutura` (UC-A02, valida forma com `casaArmazenadaSchema`), `obterConfigPrecos` (valida forma com `configPrecosSchema`), `obterConfigGeral` (item completo, com padrão por campo), `consultarOcupacoes` (paginada), `criarCasa` (`TransactWriteItems` com unicidade de slug, RN3), `registrarFoto` (UC-A03: `size(fotos) < :limite` na condição da escrita fecha a corrida do limite de 40, RN1), `substituirFotos` (UC-A03: reordenar/editar/excluir, só com a condição de versão), `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (UC-P01: `BatchGetItem` em lotes de 100, com retentativa de `UnprocessedKeys`), `obterPrecosArmazenados`/`salvarPrecos`/`apagarHistoricoPrecos` (UC-A04: transação preços + histórico + `publicacaoPendente`, versão otimista, histórico podado em 5) |
-| `domain/galeria.ts` | UC-A03: `reordenarFotos` (permutação exata, ordens de 10 em 10 — RN15), `editarFoto` (principal exclusiva — RN7), `excluirFoto` (promove a primeira da ordem — RN9). Puras, não mutam o array recebido |
+| `domain/galeria.ts` | UC-A03 (a rota repete a operação em conflito de versão, `alterarGaleria`): `reordenarFotos` (permutação exata, ordens de 10 em 10 — RN15), `editarFoto` (principal exclusiva — RN7), `excluirFoto` (promove a primeira da ordem — RN9). Puras, não mutam o array recebido |
 | `lib/markdown.ts` | `renderizarMarkdownSeguro` (UC-P01; depois, e-mails — ADR-007): `markdown-it` com `html: false` + `sanitize-html` com allowlist de tags/atributos/esquemas. `sanitizarHtml` é exportado separado para a camada 2 ser testada sozinha |
 | `lib/s3.ts` | Cliente S3 (singleton de módulo): `criarPresignedPostFoto`, `obterMetadadosObjeto` (`HeadObject`), `lerInicioObjeto` (`GetObject` com `Range`, 64 KiB), `apagarObjeto` (UC-A03) — coberto só por teste de integração, mesma convenção de `lib/db.ts` |
 | `lib/config.ts`, `lib/http.ts` | Leitura de ambiente (`STAGE`/`VERSAO`), envelope de resposta/erro do contrato, `decodificarCorpo` (compartilhado por toda rota que recebe JSON) |
@@ -576,12 +576,18 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     A listagem lê todas as casas pelo `GSI1` e filtra `ATIVA` em código — com
     poucas casas por fazenda, um `FilterExpression` não leria menos.
 63. **Gestão da galeria grava o array de fotos inteiro, com versão otimista**
-    (`substituirFotos`). Sem a condição de `versao`, duas abas editando a galeria
-    se sobrescreveriam e a segunda poderia reviver uma foto cujo objeto o S3 já
-    apagou. O teste de concorrência (duas gravações com a mesma versão: uma vence,
-    a outra leva `409`) falha de verdade quando a condição é retirada — conferido
-    por mutação. As três rotas respondem com a galeria inteira (`{ fotos }`),
-    porque excluir a principal promove outra e o cliente precisa ver o resultado.
+    (`substituirFotos`), e tenta de novo em conflito (`alterarGaleria`, no handler).
+    A condição de `versao` protege gravações concorrentes dentro do servidor: sem
+    ela, duas se sobrescreveriam e a segunda poderia reviver uma foto cujo objeto o
+    S3 já apagou. **Não detecta aba desatualizada** — o cliente não envia a versão
+    que viu; quem cobre esse caso são as validações do domínio (lista de ordem
+    desatualizada → `400`, foto excluída → `404`). O retry (3 tentativas, relendo a
+    casa) existe porque o admin salva um campo por vez ao sair do foco (A5): dois
+    `PUT` seguidos da mesma aba disputam a mesma versão, e sem retry o segundo
+    levaria `409` sem motivo. Reaplicar é seguro porque `domain/galeria.ts` é puro.
+    Dois testes falham de verdade quando a proteção é retirada (condição de versão
+    removida; tentativas = 1), conferido por mutação. As três rotas respondem com
+    a galeria inteira (`{ fotos }`), porque excluir a principal promove outra.
 64. **Excluir foto: banco primeiro, S3 depois** (E10). Se o S3 falhar sobra um
     objeto órfão que nada referencia (frações de centavo); na ordem inversa, uma
     falha do banco deixaria a casa apontando para um arquivo inexistente e a
@@ -606,6 +612,13 @@ Nada bloqueando — apenas decisões que valem uma segunda cabeça antes de cont
   Quotas, `sa-east-1`). A conta nasceu com limite 10, o que impede qualquer
   reserva de concorrência (decisão 51). Não bloqueia nada hoje; quando subir,
   preencher `concorrenciaReservada` em `config/dev.ts`/`config/prod.ts`.
+- **Objeto órfão no S3 após falha de exclusão** (revisão do PR #22). A exclusão
+  do S3 é em melhor esforço e não há reconciliação: um objeto cuja exclusão falhou
+  continua alcançável pela URL, sob o prefixo de mídia público. Hoje não há
+  registro de qual chave falhou (ainda não existe `lib/log.ts`). Caminhos
+  possíveis: regra de ciclo de vida do bucket para chaves sem referência, ou um
+  job periódico que compare o bucket com as fotos das casas. Fica para quando o
+  logger existir.
 - **Teste de fumaça do bundle.** Os dois bugs da entrega 27 só apareciam no
   ambiente real — os testes rodam o TypeScript, não o `dist/`. Vale um teste
   que importe `backend/dist/handlers/*.mjs`.

@@ -231,6 +231,20 @@ describe("DELETE /api/admin/casas/{casaId} apaga as fotos do S3 (integração)",
 });
 
 describe("controle de versão da galeria (concorrência real)", () => {
+  it("duas edições simultâneas de campos diferentes (o blur do admin): as duas vencem e as duas persistem", async () => {
+    const { casaId } = await criarCasaComTresFotos("galeria-blur-duplo");
+    const caminho = `/api/admin/casas/${casaId}/fotos/${idFoto(2)}`;
+
+    const [a, b] = await Promise.all([
+      chamar("PUT", caminho, { legenda: "Legenda nova" }),
+      chamar("PUT", caminho, { textoAlternativo: "Texto novo" }),
+    ]);
+
+    expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
+    const foto = (await obterItemCasa(casaId)).fotos[1];
+    expect(foto).toMatchObject({ legenda: "Legenda nova", textoAlternativo: "Texto novo" });
+  });
+
   it("duas gravações com a mesma versão: uma vence, a outra leva 409 e não desfaz a primeira", async () => {
     const { casaId, fotos } = await criarCasaComTresFotos("galeria-concorrencia");
     const { versao } = await obterItemCasa(casaId);
