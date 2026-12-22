@@ -51,6 +51,7 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 29 | 2026-12-21 | 1 | UC-P01 | `GET /api/casas` e `GET /api/casas/{slug}` — a vitrine pública. `shared/dominio/vitrine.ts` (projeção por allowlist, `calcularDiariaMinima`, `ordenarCasasParaVitrine`, tipos de resposta reaproveitáveis pelo site); `lib/markdown.ts` (`markdown-it` + `sanitize-html`); `lib/db.ts` ganha `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (`BatchGetItem`, sem N+1); `ehSlugValido` + constantes de tamanho do slug; `stack-backend` ganha `dynamodb:BatchGetItem` na `api-publica` | `8702913`, `f1ab907`, `cd4f4f0` |
 | 30 | 2026-12-21 | 1 | UC-A03 | Gestão da galeria: `PUT .../fotos/ordem`, `PUT .../fotos/{fotoId}` (texto alternativo, legenda, principal) e `DELETE .../fotos/{fotoId}`. `domain/galeria.ts` nasce (`reordenarFotos`, `editarFoto`, `excluirFoto` — puras); `lib/db.ts#substituirFotos` (versão otimista); `ordemFotosSchema`/`editarFotoSchema`. Excluir uma casa passa a apagar as fotos dela do S3 (fecha a pendência das fotos órfãs). UC-A03 fica completo no backend. Revisão do PR #22: gravações da galeria passam por `alterarGaleria` (releitura e até 3 tentativas em conflito de versão) e o texto alternativo é aparado (`trim`) | `1405395`, `29ed100` |
 | 31 | 2026-12-22 | 0 | — | **Segundo deploy de `dev`** (só a stack de backend mudou: `dynamodb:BatchGetItem` na `api-publica` e o código novo das duas Lambdas) e **validação de ponta a ponta no ambiente real**: casa de teste criada, com preços, 3 fotos enviadas ao S3, galeria reordenada/editada/excluída, ativação, vitrine pública e exclusão da casa — 35 verificações, todas ok. Só documentação | _pendente_ |
+| 32 | 2026-12-22 | 1 | UC-A05 | Bloqueio de datas: `POST`/`GET /api/admin/bloqueios` e `DELETE /api/admin/bloqueios/{bloqueioId}`. `domain/bloqueios.ts` (noites inclusivas, o que impede o bloqueio, quais noites a remoção pode apagar — puro); `lib/bloqueios.ts` (transação bloqueio + noites, condição que nunca sobrescreve reserva, remoção só do que é do bloqueio, listagem por GSI1); `handlers/admin-bloqueios.ts`; `criarBloqueioSchema`/`consultaBloqueiosSchema`. `lerCorpoJson` passa para `lib/http.ts` e `ehUlid` para o `shared`. Casa com bloqueio futuro passa a recusar exclusão de verdade (RN14 do UC-A02) | _pendente_ |
 | 33 | 2026-12-22 | 1 | UC-P01, UC-P07 (parcial) | **Primeiro corte do `site/`** (Astro 6 + Preact, workspace npm): home, `/casas` com filtro por capacidade, detalhe `/casas/<slug>` (galeria simples, comodidades, camas, regras, localização, valores), `/404` e botão de WhatsApp (link `wa.me`). Tudo lido da **API viva no navegador** ([ADR-012](../adr/ADR-012-site-consome-api-viva.md)), com modo mock offline. Faltam calendário, simulador, páginas de texto, lightbox e SEO por casa. `@recanto/shared` ganhou subcaminhos `/slug`, `/formato` e `/datas` | _pendente_ |
 
 **Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
@@ -64,7 +65,7 @@ admin criado fora do código (decisão 50).
 
 ## O que existe hoje, por pacote
 
-### `packages/shared/` — 272 testes, 100% de cobertura em `dominio/`
+### `packages/shared/` — 284 testes, 100% de cobertura em `dominio/`
 
 | Módulo | Conteúdo |
 |---|---|
@@ -80,26 +81,29 @@ admin criado fora do código (decisão 50).
 **Ainda não construído:** telefone (E.164) e mascaramento de e-mail — propositalmente
 adiado para a Fase 2, quando UC-A13/UC-P04/UC-P05 precisarem deles de verdade.
 
-### `backend/` — 253 testes de unidade + 75 de integração (DynamoDB Local)
+### `backend/` — 325 testes de unidade + 105 de integração (DynamoDB Local)
 
 | Módulo | Conteúdo |
 |---|---|
 | `handlers/api-publica.ts` | `GET /api/saude`, `GET /api/casas`, `GET /api/casas/{slug}` (UC-P01), `GET /api/casas/{id}/disponibilidade`, `POST /api/cotacao`, `GET /api/config-publica` |
-| `handlers/api-admin.ts` | CRUD completo de casas (UC-A02): `POST`/`PUT`/`GET`/`DELETE /api/admin/casas{,/{casaId}}`, `POST .../{casaId}/status`; `POST .../{casaId}/fotos/upload`, `POST .../{casaId}/fotos`, `PUT .../fotos/ordem`, `PUT`/`DELETE .../fotos/{fotoId}` (UC-A03, completo); `GET`/`PUT .../{casaId}/precos` e `POST .../{casaId}/precos/validar` (UC-A04) — `exigirAdmin` é chamado antes de qualquer roteamento (RN8) |
+| `handlers/admin-bloqueios.ts` | UC-A05: `criarBloqueioHandler`, `listarBloqueiosHandler`, `removerBloqueioHandler`. Não é ponto de entrada: `api-admin.ts` autentica e roteia para cá |
+| `handlers/api-admin.ts` | CRUD completo de casas (UC-A02): `POST`/`PUT`/`GET`/`DELETE /api/admin/casas{,/{casaId}}`, `POST .../{casaId}/status`; `POST .../{casaId}/fotos/upload`, `POST .../{casaId}/fotos`, `PUT .../fotos/ordem`, `PUT`/`DELETE .../fotos/{fotoId}` (UC-A03, completo); `GET`/`PUT .../{casaId}/precos` e `POST .../{casaId}/precos/validar` (UC-A04); `POST`/`GET /api/admin/bloqueios` e `DELETE /api/admin/bloqueios/{id}` (UC-A05) — `exigirAdmin` é chamado antes de qualquer roteamento (RN8) |
 | `domain/casas.ts`, `domain/precos.ts`, `domain/datas.ts` | Reexportam de `@recanto/shared` — nunca duplicam lógica |
 | `domain/fotos.ts` | **Não** é reexport (UC-A03 é só do backend): `detectarTipoPorMagicNumber` (RN13) e `extrairDimensoes` (RN14, via `image-size`) — puras, testadas com buffers reais, zero mock |
 | `lib/db.ts` | Cliente DynamoDB (singleton de módulo), builders de chave, `obterStatusCasa`, `obterCasa`/`listarCasas`/`atualizarCasa`/`alterarStatusCasa`/`excluirCasa`/`existeOcupacaoFutura` (UC-A02, valida forma com `casaArmazenadaSchema`), `obterConfigPrecos` (valida forma com `configPrecosSchema`), `obterConfigGeral` (item completo, com padrão por campo), `consultarOcupacoes` (paginada), `criarCasa` (`TransactWriteItems` com unicidade de slug, RN3), `registrarFoto` (UC-A03: `size(fotos) < :limite` na condição da escrita fecha a corrida do limite de 40, RN1), `substituirFotos` (UC-A03: reordenar/editar/excluir, só com a condição de versão), `listarCasasAtivas`/`obterCasaPorSlug`/`obterConfigPrecosDeCasas` (UC-P01: `BatchGetItem` em lotes de 100, com retentativa de `UnprocessedKeys`), `obterPrecosArmazenados`/`salvarPrecos`/`apagarHistoricoPrecos` (UC-A04: transação preços + histórico + `publicacaoPendente`, versão otimista, histórico podado em 5) |
+| `domain/bloqueios.ts` | UC-A05: `calcularNoitesDoBloqueio` (inclusivo, RN1–RN3), `decidirBloqueio` (RN4/RN5/A6), `mensagemDeConflito`, `noitesProprias` (RN8/E9). Puras, só do backend |
 | `domain/galeria.ts` | UC-A03 (a rota repete a operação em conflito de versão, `alterarGaleria`): `reordenarFotos` (permutação exata, ordens de 10 em 10 — RN15), `editarFoto` (principal exclusiva — RN7), `excluirFoto` (promove a primeira da ordem — RN9). Puras, não mutam o array recebido |
+| `lib/bloqueios.ts` | UC-A05: `consultarOcupacoesDetalhadas` (com `tipo`/`refId`, só para o backoffice), `criarBloqueio`/`removerBloqueio` (`TransactWriteItems`; devolvem `"CONFLITO"` para o handler reler), `obterBloqueio`, `listarBloqueiosDaCasa` (GSI1) |
 | `lib/markdown.ts` | `renderizarMarkdownSeguro` (UC-P01; depois, e-mails — ADR-007): `markdown-it` com `html: false` + `sanitize-html` com allowlist de tags/atributos/esquemas. `sanitizarHtml` é exportado separado para a camada 2 ser testada sozinha |
 | `lib/s3.ts` | Cliente S3 (singleton de módulo): `criarPresignedPostFoto`, `obterMetadadosObjeto` (`HeadObject`), `lerInicioObjeto` (`GetObject` com `Range`, 64 KiB), `apagarObjeto` (UC-A03) — coberto só por teste de integração, mesma convenção de `lib/db.ts` |
-| `lib/config.ts`, `lib/http.ts` | Leitura de ambiente (`STAGE`/`VERSAO`), envelope de resposta/erro do contrato, `decodificarCorpo` (compartilhado por toda rota que recebe JSON) |
+| `lib/config.ts`, `lib/http.ts` | Leitura de ambiente (`STAGE`/`VERSAO`), envelope de resposta/erro do contrato, `decodificarCorpo` e `lerCorpoJson` (compartilhados por toda rota que recebe JSON) |
 | `lib/auth.ts` (`exigirAdmin`, `criarVerificadorAdmin`) + `lib/erros.ts` (`ErroHttp`) | Verificação do JWT do Cognito (UC-A01) — `aws-jwt-verify`. Consumida por `handlers/api-admin.ts` |
-| `test/integracao/` | `disponibilidade.test.ts`, `cotacao.test.ts`, `config-publica.test.ts`, `admin-casas.test.ts`, `admin-fotos.test.ts`, `admin-precos.test.ts`, `admin-galeria.test.ts`, `vitrine.test.ts` — DynamoDB Local via Docker Compose, cada arquivo com seu próprio nome de tabela (`TABELA`) para rodar em paralelo sem colidir |
+| `test/integracao/` | `disponibilidade.test.ts`, `cotacao.test.ts`, `config-publica.test.ts`, `admin-casas.test.ts`, `admin-fotos.test.ts`, `admin-precos.test.ts`, `admin-galeria.test.ts`, `admin-bloqueios.test.ts`, `vitrine.test.ts` — DynamoDB Local via Docker Compose, cada arquivo com seu próprio nome de tabela (`TABELA`) para rodar em paralelo sem colidir |
 
 **Ainda não construído:** `lib/ses.ts`, `lib/ssm.ts`, `lib/ical.ts`,
 `lib/log.ts`; de UC-A04, o histórico
-(listar/restaurar), "Reajustar em %" e "Copiar de outra casa"; UC-A05
-(bloqueios); `cron-diario.ts`, `cron-ical.ts`, `publicar-conteudo.ts`;
+(listar/restaurar), "Reajustar em %" e "Copiar de outra casa"; de UC-A05,
+a tela e a exportação no `.ics` (Fase 4); `cron-diario.ts`, `cron-ical.ts`, `publicar-conteudo.ts`;
 `templates/`. UC-A02 (CRUD de casas) está completo.
 
 ### `infra/` — 50 testes (`aws-cdk-lib/assertions`), `dev` deployado
@@ -625,6 +629,41 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     de propósito: o padrão de `broadening` interativo continua sendo a proteção
     para o `prod`.
 
+69. **Bloqueio nunca passa por cima de reserva nem de evento externo (RN4), e a
+    escrita é que garante isso, não a leitura.** O handler lê as ocupações para
+    montar a MENSAGEM do `409` (nomear quem ocupa); a `ConditionExpression` de
+    cada noite (`attribute_not_exists(PK)` ou pendência vencida) é a CORREÇÃO sob
+    corrida. Se alguém ocupa uma noite entre as duas, a transação cancela, o
+    handler relê e responde com os conflitos atuais (até 3 tentativas). Retirando
+    a condição, dois testes falham de verdade (a transação que falha no meio e dois
+    bloqueios simultâneos que se sobrepõem) — conferido por mutação; o mesmo para a
+    condição de dono na remoção.
+70. **`ignorarNoitesBloqueadas` (A6/caso 9) só vale para noites que já são de
+    OUTRO BLOQUEIO.** O UC fala em "conforme a opção" sem nomear o campo. Reserva e
+    evento externo dão `409` sempre, com ou sem a opção, e se todas as noites já
+    estão bloqueadas também é `409`: um `201` de bloqueio vazio não serve a ninguém.
+    O bloqueio guarda o `inicio`/`fim` pedidos e, em `noites`, só as que ocupa; a
+    remoção usa `noites`, não o intervalo.
+71. **Remover bloqueio inexistente: `200`, não `404` (E6 contra E7/RN9/caso 15).**
+    O UC pede as duas respostas. Sem registro do que já foi removido não dá para
+    distinguir "nunca existiu" de "já removido", e o caso de teste pede `200` nas
+    duas remoções. Vence a idempotência: `200` com `noitesLiberadas: 0`. O `404`
+    fica só para um id que nem tem formato de ULID.
+72. **O `409` de reserva ainda não traz o nome do hóspede.** O UC pede
+    `hospedeNome` e o link, mas o item `RESERVA#` não existe em código (Fase 2). O
+    conflito traz `reservaId` e `status` (`SOLICITADA` se a noite é pendente, senão
+    `CONFIRMADA`), o suficiente para o link. Quando UC-P04/UC-A07 gravarem a
+    reserva, o handler passa a ler o nome por `BatchGetItem`.
+73. **Listagem sem `Scan`, com limite inferior vindo da RN3.** O GSI1 do bloqueio
+    ordena por `inicio`; como um bloqueio tem no máximo 60 noites, quem termina em
+    `de` começou no mais cedo 59 dias antes — esse é o corte da consulta, e
+    `fim >= de` é conferido em código. Sem `casaId`, uma consulta por casa. Sem
+    datas, de hoje a 13 meses. O teste cobre o bloqueio que começa antes da janela
+    e entra nela.
+74. **`lerCorpoJson` saiu de `api-admin.ts` para `lib/http.ts` e `ehUlid` foi para o
+    `shared`**, para o arquivo novo de handlers usar sem importar `api-admin.ts`
+    (que importa ele: seria circular). Sem mudança de comportamento; os testes
+    antigos passaram sem alteração.
 75. **O site lê a API viva no navegador** ([ADR-012](../adr/ADR-012-site-consome-api-viva.md)),
     decisão do proprietário. Corta o pipeline `publicar-conteudo`; custa SEO/Open
     Graph por casa e a vitrine fica vazia com a API fora do ar. Documentos 09, 11,
@@ -669,6 +708,14 @@ Nada bloqueando — apenas decisões que valem uma segunda cabeça antes de cont
   possíveis: regra de ciclo de vida do bucket para chaves sem referência, ou um
   job periódico que compare o bucket com as fotos das casas. Fica para quando o
   logger existir.
+- **Excluir uma casa deixa `BLOQUEIO#` e ocupações passadas no banco.** A
+  exclusão já recusa quando há ocupação futura (RN14 do UC-A02), mas os bloqueios
+  antigos e as noites passadas ficam órfãos. Não afeta nada visível; custa
+  centavos. Entra junto com a limpeza em lote que o UC-A02 já previa.
+- **`.ics` e cache de 60 s do calendário (RN10, passo 7 do UC-A05).** A
+  disponibilidade pública já mostra as noites bloqueadas (testado), mas o
+  `.ics` é da Fase 4 e o cache de 60 s depende do CloudFront, que ainda não
+  existe.
 - **O roteiro de ponta a ponta de `dev` não está no repositório** (ficou num
   script temporário, com login PKCE feito à mão). Vale decidir se vira um teste
   de fumaça versionado, junto com o teste do bundle `dist/`, ou se fica como

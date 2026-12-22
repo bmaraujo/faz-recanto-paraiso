@@ -61,3 +61,36 @@ export function decodificarCorpo(evento: APIGatewayProxyEventV2): string | undef
     return undefined;
   }
 }
+
+/** Mesma ordem de grandeza dos campos de texto de `casaEntradaSchema` (10.000
+ * caracteres cada) mais a margem dos campos estruturados. Serve de teto padrão
+ * para qualquer corpo JSON do backoffice. */
+export const TAMANHO_MAX_CORPO_BYTES = 64 * 1024;
+
+/**
+ * Lê e parseia o corpo JSON: `{ dados }` quando passa, ou `{ resposta }` com o
+ * erro já pronto (`400` corpo ausente ou JSON inválido, `413` corpo grande
+ * demais). Compartilhado por todas as rotas do backoffice que recebem JSON.
+ */
+export function lerCorpoJson(
+  evento: APIGatewayProxyEventV2,
+  limiteBytes: number = TAMANHO_MAX_CORPO_BYTES,
+): { dados: unknown } | { resposta: APIGatewayProxyStructuredResultV2 } {
+  const corpoBruto = decodificarCorpo(evento);
+  if (corpoBruto === undefined) {
+    return {
+      resposta: respostaErro(400, "ENTRADA_INVALIDA", "Corpo da requisição ausente ou inválido."),
+    };
+  }
+  if (Buffer.byteLength(corpoBruto, "utf8") > limiteBytes) {
+    return { resposta: respostaErro(413, "PAYLOAD_MUITO_GRANDE", "Corpo da requisição excede o limite.") };
+  }
+
+  try {
+    return { dados: JSON.parse(corpoBruto) };
+  } catch {
+    return {
+      resposta: respostaErro(400, "ENTRADA_INVALIDA", "Corpo da requisição não é um JSON válido."),
+    };
+  }
+}

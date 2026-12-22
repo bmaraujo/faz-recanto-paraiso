@@ -13,3 +13,4 @@ export * from "./schemas/precos";
 export * from "./schemas/cotacao";
 export * from "./schemas/disponibilidade";
 export * from "./schemas/casa";
+export * from "./schemas/bloqueio";
