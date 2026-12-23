@@ -14,6 +14,7 @@ interface Props {
 }
 
 const { titulo, descricao, contextoWhatsApp = "lista" } = Astro.props;
+const ano = new Date().getFullYear();
 ---
 
 <!doctype html>
@@ -28,11 +29,15 @@ const { titulo, descricao, contextoWhatsApp = "lista" } = Astro.props;
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:type" content="website" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <slot name="cabecalho" />
   </head>
   <body>
     <header class="cabecalho">
       <div class="conteudo cabecalho__interno">
-        <a class="cabecalho__marca" href="/">Recanto Paraíso</a>
+        <a class="cabecalho__marca" href="/">
+          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="currentColor"></rect><path d="M16 6 4 17h4v9h16v-9h4L16 6Z" fill="#f6f0e4"></path></svg>
+          Recanto Paraíso
+        </a>
         <nav aria-label="Principal">
           <a href="/casas">Casas</a>
         </nav>
@@ -45,7 +50,24 @@ const { titulo, descricao, contextoWhatsApp = "lista" } = Astro.props;
 
     <footer class="rodape">
       <div class="conteudo">
-        <p>© Recanto Paraíso. Reservas e dúvidas pelo WhatsApp.</p>
+        <div class="rodape__grade">
+          <div>
+            <h2>Recanto Paraíso</h2>
+            <p>Casas de temporada em meio à natureza. Você combina tudo direto com o proprietário.</p>
+          </div>
+          <nav aria-label="Rodapé">
+            <h2>Navegue</h2>
+            <ul>
+              <li><a href="/">Início</a></li>
+              <li><a href="/casas">Casas</a></li>
+            </ul>
+          </nav>
+          <div>
+            <h2>Contato</h2>
+            <p>Dúvidas e reservas pelo WhatsApp, no botão no canto da tela.</p>
+          </div>
+        </div>
+        <p class="rodape__legal">© {ano} Recanto Paraíso. Este site não processa pagamentos.</p>
       </div>
     </footer>
 

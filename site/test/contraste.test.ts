@@ -36,6 +36,11 @@ describe("contraste mínimo de 4,5:1 (WCAG AA)", () => {
     ["cor-ocupado", "cor-superficie"], // dia ocupado: texto sobre a parte clara da hachura
     ["cor-ocupado", "cor-borda"], // ...e sobre a parte escura
     ["cor-texto", "cor-intervalo"], // dias entre a entrada e a saída
+    ["cor-sobre-escuro", "cor-primaria-escura"], // rodapé e faixa de chamada
+    ["cor-sobre-primaria", "cor-primaria-escura"], // título da faixa de chamada
+    ["cor-primaria", "cor-destaque-suave"], // texto verde sobre seções alternadas
+    ["cor-texto", "cor-destaque-suave"],
+    ["cor-texto-suave", "cor-destaque-suave"],
   ])("%s sobre %s", (frente, fundo) => {
     expect(contraste(cor(frente), cor(fundo))).toBeGreaterThanOrEqual(4.5);
   });
