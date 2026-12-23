@@ -8,7 +8,10 @@
     ".": "./src/index.ts",
     "./slug": "./src/dominio/slug.ts",
     "./formato": "./src/dominio/formato.ts",
-    "./datas": "./src/dominio/datas.ts"
+    "./datas": "./src/dominio/datas.ts",
+    "./precos": "./src/dominio/precos.ts",
+    "./disponibilidade": "./src/dominio/disponibilidade.ts",
+    "./precos-publicos": "./src/dominio/precosPublicos.ts"
   },
   "scripts": {
     "test": "vitest run",

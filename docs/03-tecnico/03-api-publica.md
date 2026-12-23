@@ -110,7 +110,7 @@ Detalhe de uma casa ativa. **Cache:** 300 s.
     "minNoitesPadrao": 2,
     "maxNoites": 60,
     "periodosEspeciais": [
-      { "nome": "Réveillon", "inicio": "2026-12-29", "fim": "2027-01-02", "diariaCentavos": 120000, "minNoites": 4 }
+      { "tipo": "FERIADO", "nome": "Réveillon", "inicio": "2026-12-29", "fim": "2027-01-02", "diariaCentavos": 120000, "minNoites": 4 }
     ]
   },
   "horarioCheckin": "14:00", "horarioCheckout": "12:00"
@@ -121,8 +121,11 @@ O `Markdown` de `descricao`, `regras` e `comoChegar` é convertido para HTML **n
 servidor** e **sanitizado** com allowlist. O navegador nunca recebe Markdown cru nem
 injeta HTML não sanitizado — ver [segurança](../05-conformidade/01-seguranca.md).
 
-`periodosEspeciais` unifica feriados e temporadas e **omite o campo `tipo`**: para o
-hóspede, a distinção interna não importa; só o nome, as datas e a diária.
+`periodosEspeciais` põe feriados e temporadas na mesma lista, sem `id`, e traz o `tipo`
+(`FERIADO` ou `TEMPORADA`). **Decisão revista (2026-12-23):** antes o campo era omitido,
+porque "para o hóspede a distinção não importa". Passou a importar quando o navegador
+passou a recalcular a cotação com a mesma função do servidor (UC-P03): feriado vence
+temporada mesmo com diária menor, e sem o tipo o valor local divergiria do oficial.
 
 ---
 

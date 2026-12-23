@@ -1,7 +1,9 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import type { Casa, Foto } from "../src/dominio/casas";
-import type { ConfigPrecos, PeriodoPreco } from "../src/dominio/precos";
+import { calcularCotacao, type ConfigPrecos, type PeriodoPreco } from "../src/dominio/precos";
+import { configPrecosDePublicos } from "../src/dominio/precosPublicos";
 import {
   LIMITE_COMODIDADES_DESTAQUE,
   calcularDiariaMinima,
@@ -254,7 +256,7 @@ describe("projetarCasaDetalhe (GET /api/casas/{slug})", () => {
     expect(publico).not.toContain("valor-sensivel");
   });
 
-  it("feriados e temporadas viram `periodosEspeciais`, por data, sem id nem tipo", () => {
+  it("feriados e temporadas viram `periodosEspeciais`, por data, com tipo e sem id", () => {
     const precos = {
       ...PRECOS,
       temporadas: [periodo({ id: "t1", nome: "Férias de julho", inicio: "2027-07-01", fim: "2027-07-31", diariaCentavos: 70_000, minNoites: 3 })],
@@ -264,8 +266,8 @@ describe("projetarCasaDetalhe (GET /api/casas/{slug})", () => {
     const { periodosEspeciais } = projetarCasaDetalhe(casa(), precos, HORARIOS, HTML)!.precos;
 
     expect(periodosEspeciais).toEqual([
-      { nome: "Réveillon", inicio: "2026-12-29", fim: "2027-01-02", diariaCentavos: 120_000, minNoites: 4 },
-      { nome: "Férias de julho", inicio: "2027-07-01", fim: "2027-07-31", diariaCentavos: 70_000, minNoites: 3 },
+      { tipo: "FERIADO", nome: "Réveillon", inicio: "2026-12-29", fim: "2027-01-02", diariaCentavos: 120_000, minNoites: 4 },
+      { tipo: "TEMPORADA", nome: "Férias de julho", inicio: "2027-07-01", fim: "2027-07-31", diariaCentavos: 70_000, minNoites: 3 },
     ]);
   });
 
@@ -303,5 +305,72 @@ describe("projetarCasaDetalhe (GET /api/casas/{slug})", () => {
 
   it("casa sem foto → undefined", () => {
     expect(projetarCasaDetalhe(casa({ fotos: [] }), PRECOS, HORARIOS, HTML)).toBeUndefined();
+  });
+});
+
+describe("configPrecosDePublicos (UC-P03: cotação local = cotação oficial)", () => {
+  const CONFIG_GERAL = { antecedenciaMinimaDias: 0, janelaReservaMeses: 24 };
+  const HOJE = "2026-12-01";
+
+  /** Config -> contrato público -> config reconstruída, como o navegador faz. */
+  function viaContratoPublico(config: ConfigPrecos): ConfigPrecos {
+    const detalhe = projetarCasaDetalhe(casa({ capacidadeMaxima: config.capacidadeMaxima }), config, HORARIOS, HTML)!;
+    // O JSON passa pela rede: garante que nada dependa de referência de objeto.
+    const naRede = JSON.parse(JSON.stringify(detalhe)) as typeof detalhe;
+    return configPrecosDePublicos(naRede.precos, naRede.capacidadeMaxima);
+  }
+
+  it("feriado mais barato que a temporada ainda vence (precedência vem do tipo)", () => {
+    const config: ConfigPrecos = {
+      ...PRECOS,
+      temporadas: [periodo({ id: "t", nome: "Alta", inicio: "2026-12-20", fim: "2027-01-10", diariaCentavos: 90_000, minNoites: 1 })],
+      feriados: [periodo({ id: "f", nome: "Natal", inicio: "2026-12-24", fim: "2026-12-26", diariaCentavos: 60_000, minNoites: 1 })],
+    };
+    const entrada = { checkin: "2026-12-23", checkout: "2026-12-28", hospedes: 4, hoje: HOJE, configGeral: CONFIG_GERAL };
+
+    expect(calcularCotacao(viaContratoPublico(config), entrada)).toEqual(calcularCotacao(config, entrada));
+  });
+
+  const dataArb = fc.integer({ min: 0, max: 400 }).map((dias) => {
+    const base = Date.UTC(2026, 11, 1) + dias * 86_400_000;
+    return new Date(base).toISOString().slice(0, 10);
+  });
+  const periodoArb = (prefixo: string) =>
+    fc
+      .record({ a: dataArb, b: dataArb, diaria: fc.integer({ min: 10_000, max: 300_000 }), min: fc.integer({ min: 1, max: 6 }) })
+      .map(({ a, b, diaria, min }, indice = 0) =>
+        periodo({ id: `${prefixo}-${a}-${indice}`, nome: `${prefixo} ${a}`, inicio: a < b ? a : b, fim: a < b ? b : a, diariaCentavos: diaria, minNoites: min }),
+      );
+
+  it("propriedade: mesma cotação (total, detalhamento e mínimo) para qualquer config e estadia", () => {
+    fc.assert(
+      fc.property(
+        fc.array(periodoArb("F"), { maxLength: 3 }),
+        fc.array(periodoArb("T"), { maxLength: 3 }),
+        dataArb,
+        fc.integer({ min: 1, max: 14 }),
+        fc.integer({ min: 1, max: 8 }),
+        (feriados, temporadas, checkin, noites, hospedes) => {
+          const config: ConfigPrecos = { ...PRECOS, feriados, temporadas };
+          const checkout = new Date(Date.parse(`${checkin}T00:00:00Z`) + noites * 86_400_000).toISOString().slice(0, 10);
+          const entrada = { checkin, checkout, hospedes, hoje: HOJE, configGeral: CONFIG_GERAL };
+
+          const oficial = calcularCotacao(config, entrada);
+          const local = calcularCotacao(viaContratoPublico(config), entrada);
+
+          // `periodoNome` pode diferir só em empate exato (a lista pública é reordenada por
+          // data); o que o hóspede paga e o mínimo exigido nunca podem.
+          if ("erro" in oficial || "erro" in local) {
+            expect("erro" in local).toBe("erro" in oficial);
+            if ("erro" in oficial && "erro" in local) expect(local.erro).toBe(oficial.erro);
+            return;
+          }
+          expect(local.totalCentavos).toBe(oficial.totalCentavos);
+          expect(local.minNoitesExigido).toBe(oficial.minNoitesExigido);
+          expect(local.detalhamento.map((l) => l.valorCentavos)).toEqual(oficial.detalhamento.map((l) => l.valorCentavos));
+        },
+      ),
+      { numRuns: 300 },
+    );
   });
 });

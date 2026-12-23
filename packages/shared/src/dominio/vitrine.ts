@@ -54,8 +54,16 @@ export interface CasaPublicaResumo {
   destaque: boolean;
 }
 
-/** Período de preço como o visitante o vê: feriado e temporada unificados. */
+/**
+ * Período de preço como o visitante o vê: feriado e temporada na mesma lista.
+ *
+ * `tipo` é exposto porque o navegador recalcula a cotação com a MESMA função do
+ * servidor (UC-P03) e a precedência depende dele: feriado vence temporada mesmo com
+ * diária menor. Sem o tipo, o valor local divergiria do oficial numa estadia que
+ * cruza os dois. Não é dado sensível.
+ */
 export interface PeriodoEspecialPublico {
+  tipo: "FERIADO" | "TEMPORADA";
   nome: string;
   inicio: string;
   fim: string;
@@ -197,15 +205,17 @@ export function projetarCasaResumo(casa: Casa, precos: ConfigPrecos): CasaPublic
 
 /** Feriados e temporadas numa lista só, por data de início, sem `id` nem tipo. */
 function unificarPeriodos(config: ConfigPrecos): PeriodoEspecialPublico[] {
-  const paraPublico = ({ nome, inicio, fim, diariaCentavos, minNoites }: PeriodoPreco) => ({
-    nome,
-    inicio,
-    fim,
-    diariaCentavos,
-    minNoites,
-  });
-  return [...config.feriados, ...config.temporadas]
-    .map(paraPublico)
+  const paraPublico =
+    (tipo: PeriodoEspecialPublico["tipo"]) =>
+    ({ nome, inicio, fim, diariaCentavos, minNoites }: PeriodoPreco): PeriodoEspecialPublico => ({
+      tipo,
+      nome,
+      inicio,
+      fim,
+      diariaCentavos,
+      minNoites,
+    });
+  return [...config.feriados.map(paraPublico("FERIADO")), ...config.temporadas.map(paraPublico("TEMPORADA"))]
     .sort((a, b) => a.inicio.localeCompare(b.inicio) || a.fim.localeCompare(b.fim));
 }
 

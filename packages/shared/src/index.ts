@@ -7,6 +7,7 @@ export * from "./dominio/casas";
 export * from "./dominio/configGeral";
 export * from "./dominio/formato";
 export * from "./dominio/vitrine";
+export * from "./dominio/precosPublicos";
 export * from "./comodidades";
 export * from "./schemas/comum";
 export * from "./schemas/precos";
