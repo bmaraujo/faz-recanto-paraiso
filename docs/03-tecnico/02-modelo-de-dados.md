@@ -290,6 +290,7 @@ PK = CONFIG    SK = GERAL
 {
   "nomeFazenda": "Recanto Paraíso",
   "whatsapp": "+5500000000000",
+  "emailContato": "contato@exemplo.com.br",
   "emailAdmin": "proprietario@exemplo.com.br",
   "emailRemetente": "reservas@exemplo.com.br",
   "emailResponder": "proprietario@exemplo.com.br",
@@ -313,7 +314,7 @@ PK = CONFIG    SK = GERAL
 ```
 
 Campos expostos publicamente em `GET /api/config-publica`: `nomeFazenda`, `whatsapp`,
-`horarioCheckin`, `horarioCheckout`, `antecedenciaMinimaDias`, `janelaReservaMeses`,
+`emailContato`, `horarioCheckin`, `horarioCheckout`, `antecedenciaMinimaDias`, `janelaReservaMeses`,
 `faixasCancelamento` e os textos legais. **Nunca** `emailAdmin` nem
 `maxSolicitacoesPendentesPorEmail`.
 

@@ -29,6 +29,8 @@ export interface PerguntaFaq {
 export interface ConfigGeral {
   nomeFazenda: string;
   whatsapp: string;
+  /** E-mail de contato exibido ao público. Distinto de `emailAdmin`, que é privado (RN14). */
+  emailContato: string;
   emailAdmin: string;
   emailRemetente: string;
   emailResponder: string;
@@ -56,6 +58,7 @@ export type ConfigGeralPublica = Pick<
   ConfigGeral,
   | "nomeFazenda"
   | "whatsapp"
+  | "emailContato"
   | "horarioCheckin"
   | "horarioCheckout"
   | "antecedenciaMinimaDias"
@@ -79,6 +82,7 @@ export function projetarConfigGeralPublica(config: ConfigGeral): ConfigGeralPubl
   return {
     nomeFazenda: config.nomeFazenda,
     whatsapp: config.whatsapp,
+    emailContato: config.emailContato,
     horarioCheckin: config.horarioCheckin,
     horarioCheckout: config.horarioCheckout,
     antecedenciaMinimaDias: config.antecedenciaMinimaDias,

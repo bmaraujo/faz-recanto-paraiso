@@ -33,16 +33,33 @@ afterEach(() => {
 
 describe("contato do rodapé", () => {
   it("com número configurado, mostra o link do WhatsApp", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(resposta({ whatsapp: "+5535999999999" })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(resposta({ whatsapp: "+5535999999999", emailContato: "contato@exemplo.com.br" })));
     render(h(ContatoDoRodape, {}), raiz);
 
-    await vi.waitFor(() => expect(texto()).toContain("fale com o proprietário pelo WhatsApp"));
+    await vi.waitFor(() => expect(texto()).toContain("fale com o proprietário"));
     const link = raiz.querySelector("a") as HTMLAnchorElement;
     expect(link.href).toMatch(/^https:\/\/wa\.me\/5535999999999\?text=/);
     expect(link.rel).toContain("noopener");
+    expect((raiz.querySelectorAll("a")[1] as HTMLAnchorElement).getAttribute("href")).toBe("mailto:contato@exemplo.com.br");
   });
 
-  it.each([["número vazio", resposta({ whatsapp: "" })], ["configuração fora do ar", resposta({}, 500)]])(
+  it("só com e-mail, mostra o e-mail e nenhum link de WhatsApp", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(resposta({ whatsapp: "", emailContato: "contato@exemplo.com.br" })));
+    render(h(ContatoDoRodape, {}), raiz);
+
+    await vi.waitFor(() => expect(texto()).toContain("contato@exemplo.com.br"));
+    expect(raiz.querySelectorAll("a")).toHaveLength(1);
+  });
+
+  it("e-mail malformado vindo da API não vira link", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(resposta({ whatsapp: "", emailContato: 'x" onclick="y' })));
+    render(h(ContatoDoRodape, {}), raiz);
+
+    await new Promise((resolver) => setTimeout(resolver, 50));
+    expect(texto()).toBe("");
+  });
+
+  it.each([["número vazio", resposta({ whatsapp: "", emailContato: "" })], ["configuração fora do ar", resposta({}, 500)]])(
     "%s: não promete um canal que não existe",
     async (_nome, retorno) => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(retorno));

@@ -27,6 +27,7 @@ import { handler } from "../../../src/handlers/api-publica";
 const CONFIG_GERAL_PADRAO: ConfigGeral = {
   nomeFazenda: "Recanto Paraíso",
   whatsapp: "+5511999999999",
+  emailContato: "contato@exemplo.com.br",
   emailAdmin: "proprietario@exemplo.com.br",
   emailRemetente: "reservas@exemplo.com.br",
   emailResponder: "proprietario@exemplo.com.br",
@@ -393,6 +394,7 @@ describe("GET /api/config-publica", () => {
       [
         "antecedenciaMinimaDias",
         "devolveTaxaLimpeza",
+        "emailContato",
         "faixasCancelamento",
         "faq",
         "horarioCheckin",

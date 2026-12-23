@@ -35,7 +35,8 @@ describe("GET /api/config-publica (integração)", () => {
     expect(resposta.statusCode).toBe(200);
     expect(JSON.parse(resposta.body as string)).toEqual({
       nomeFazenda: "",
-      whatsapp: "",
+      whatsapp: "+5531999409956",
+      emailContato: "wallacepa@gmail.com",
       horarioCheckin: "14:00",
       horarioCheckout: "12:00",
       antecedenciaMinimaDias: 1,
