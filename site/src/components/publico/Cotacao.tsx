@@ -31,7 +31,7 @@ export function Cotacao({ visao, checkin, checkout, hospedes }: Props) {
   const { cotacao } = visao;
 
   return (
-    <section class="cotacao" aria-label="Valor estimado da estadia" aria-live="polite">
+    <section class="cotacao" aria-label="Valor estimado da estadia">
       <p class="cotacao__resumo">
         {dataPorExtenso(checkin)} a {dataPorExtenso(checkout)} · {hospedes} {hospedes === 1 ? "hóspede" : "hóspedes"}
       </p>
@@ -62,7 +62,8 @@ export function Cotacao({ visao, checkin, checkout, hospedes }: Props) {
             <tfoot>
               <tr class="cotacao__total">
                 <th scope="row">Valor estimado</th>
-                <td>{formatarMoeda(cotacao.totalCentavos)}</td>
+                {/* Só o total é anunciado: reler a tabela inteira a cada atualização é ruído. */}
+                <td aria-live="polite">{formatarMoeda(cotacao.totalCentavos)}</td>
               </tr>
             </tfoot>
           </table>

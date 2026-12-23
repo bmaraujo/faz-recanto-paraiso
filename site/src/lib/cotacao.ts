@@ -27,7 +27,12 @@ export function cotarLocalmente(
   entrada: EntradaDaCotacao,
   hoje: DataISO,
   regras: RegrasDaJanela,
-): ResultadoCotacao {
+): ResultadoCotacao | undefined {
+  // Resposta em cache de antes de a API expor `tipo`: sem ele não dá para saber se o período
+  // é feriado ou temporada, e um total sem eles pareceria certo. Melhor esperar o servidor.
+  if (casa.precos.periodosEspeciais.some((periodo) => (periodo.tipo as string | undefined) === undefined)) {
+    return undefined;
+  }
   return calcularCotacao(configPrecosDePublicos(casa.precos, casa.capacidadeMaxima), {
     ...entrada,
     hoje,

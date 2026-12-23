@@ -3,6 +3,7 @@
  * três compartilham a seleção. Fica na página da casa, ao lado dos valores.
  */
 import type { CasaPublicaDetalhe } from "@recanto/shared";
+import { ehErroCotacao } from "@recanto/shared/precos";
 import { hojeEmSaoPaulo, type DataISO } from "@recanto/shared/datas";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
@@ -48,6 +49,9 @@ function Simulador({ casa, config }: { casa: CasaPublicaDetalhe; config: Config 
   const [hospedes, definirHospedes] = useState(() =>
     limitarHospedes(casa.precos.hospedesInclusos, casa.capacidadeMaxima, 1),
   );
+  // O texto digitado fica à parte do número válido: apagar o campo para digitar outro valor
+  // não pode ser desfeito na hora. O texto só é normalizado ao sair do campo.
+  const [textoHospedes, definirTextoHospedes] = useState(String(hospedes));
   const [passouDaCapacidade, definirPassouDaCapacidade] = useState(false);
 
   const precisaAte = ultimoDiaDoMes(mes);
@@ -67,7 +71,9 @@ function Simulador({ casa, config }: { casa: CasaPublicaDetalhe; config: Config 
     // `entrada` é recriada a cada render; as datas e os hóspedes são o que importa.
     [casa, selecao.checkin, selecao.checkout, hospedes, hoje, config],
   );
-  const visao = montarVisao(local, useCotacaoDoServidor(casa.casaId, entrada));
+  // Mesma função dos dois lados: se a regra já falhou aqui, o servidor diria o mesmo (422).
+  const entradaParaServidor = local !== undefined && ehErroCotacao(local) ? undefined : entrada;
+  const visao = montarVisao(local, useCotacaoDoServidor(casa.casaId, entradaParaServidor));
 
   // O botão de WhatsApp (outra ilha) monta a mensagem com as datas escolhidas.
   useEffect(() => {
@@ -87,9 +93,17 @@ function Simulador({ casa, config }: { casa: CasaPublicaDetalhe; config: Config 
   }
 
   function aoMudarHospedes(valor: string): void {
+    definirTextoHospedes(valor);
     const pedido = Number(valor);
+    if (valor.trim() === "" || !Number.isInteger(pedido) || pedido < 1) return; // espera o usuário terminar
+    const limitado = limitarHospedes(pedido, casa.capacidadeMaxima, hospedes);
     definirPassouDaCapacidade(pedido > casa.capacidadeMaxima);
-    definirHospedes(limitarHospedes(pedido, casa.capacidadeMaxima, casa.precos.hospedesInclusos));
+    definirHospedes(limitado);
+    if (limitado !== pedido) definirTextoHospedes(String(limitado));
+  }
+
+  function aoSairDoCampoHospedes(): void {
+    definirTextoHospedes(String(hospedes));
   }
 
   return (
@@ -120,8 +134,9 @@ function Simulador({ casa, config }: { casa: CasaPublicaDetalhe; config: Config 
           inputMode="numeric"
           min={1}
           max={casa.capacidadeMaxima}
-          value={hospedes}
+          value={textoHospedes}
           onInput={(evento) => aoMudarHospedes(evento.currentTarget.value)}
+          onBlur={aoSairDoCampoHospedes}
         />
         <small class={passouDaCapacidade ? "campo__ajuda campo__ajuda--alerta" : "campo__ajuda"} aria-live="polite">
           {passouDaCapacidade ? "Essa casa comporta até " : "Capacidade máxima: "}

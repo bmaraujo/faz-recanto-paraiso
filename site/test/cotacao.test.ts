@@ -36,8 +36,24 @@ const HOJE = "2026-11-01";
 const REGRAS = { antecedenciaMinimaDias: 1, janelaReservaMeses: 12 };
 
 function cotar(entrada: { checkin: string; checkout: string; hospedes: number }) {
-  return cotarLocalmente(CASA, entrada, HOJE, REGRAS);
+  const resultado = cotarLocalmente(CASA, entrada, HOJE, REGRAS);
+  if (resultado === undefined) throw new Error("a casa do teste tem `tipo` em todos os períodos");
+  return resultado;
 }
+
+describe("resposta em cache sem `tipo` nos períodos", () => {
+  it("não cota localmente: um total sem feriados/temporadas pareceria certo e estaria errado", () => {
+    const semTipo = {
+      ...CASA,
+      precos: {
+        ...CASA.precos,
+        periodosEspeciais: CASA.precos.periodosEspeciais.map(({ tipo: _tipo, ...resto }) => resto as never),
+      },
+    };
+    const entrada = { checkin: "2026-12-30", checkout: "2027-01-03", hospedes: 4 };
+    expect(cotarLocalmente(semTipo, entrada, HOJE, REGRAS)).toBeUndefined();
+  });
+});
 
 describe("cotação local (UC-P03)", () => {
   it("exemplo do UC: sex 20 a seg 23/11 com 7 hóspedes = R$ 2.200,00", () => {

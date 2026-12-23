@@ -179,6 +179,31 @@ describe("simulador de estadia", () => {
     expect(campo.value).toBe("8");
   });
 
+  it("apagar o campo de hóspedes para digitar outro número não é desfeito na hora", async () => {
+    await calendarioPronto();
+    const campo = raiz.querySelector<HTMLInputElement>("#campo-hospedes") as HTMLInputElement;
+
+    campo.value = "";
+    campo.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(campo.value).toBe("");
+
+    campo.value = "4";
+    campo.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(campo.value).toBe("4");
+  });
+
+  it("estadia abaixo do mínimo de noites é recusada localmente, sem chamar o servidor", async () => {
+    await calendarioPronto();
+    await clicar("20 de novembro");
+    await clicar("21 de novembro");
+
+    await vi.waitFor(() => expect(texto()).toContain("noites"));
+    await new Promise((r) => setTimeout(r, 700)); // mais que o debounce de 400 ms
+    expect(chamadas.some((c) => c.startsWith("POST /api/cotacao"))).toBe(false);
+  });
+
   it("A3: intervalo que atravessa noite ocupada é recusado com aviso e a seleção reinicia", async () => {
     await calendarioPronto();
     await clicar("15 de novembro");

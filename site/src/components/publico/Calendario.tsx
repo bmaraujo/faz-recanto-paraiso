@@ -154,14 +154,13 @@ export function Calendario(props: Props) {
                 data === null ? (
                   <td key={coluna} />
                 ) : (
-                  <td key={data} role="gridcell">
+                  <td key={data} role="gridcell" aria-selected={data === selecao.checkin || data === selecao.checkout}>
                     <button
                       type="button"
                       data-data={data}
                       class={classeDoDia(data, selecao, contexto)}
                       tabIndex={data === focoNoMes ? 0 : -1}
                       aria-disabled={!podeClicar(data, selecao, contexto)}
-                      aria-pressed={data === selecao.checkin || data === selecao.checkout}
                       aria-label={rotuloDoDia(data, estadoDoDia(data, contexto), data === selecao.checkin || data === selecao.checkout)}
                       onFocus={() => definirFoco(data)}
                       onClick={() => props.aoClicarNoDia(data)}
