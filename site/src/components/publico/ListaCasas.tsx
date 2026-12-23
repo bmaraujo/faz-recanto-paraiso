@@ -64,7 +64,8 @@ export function ListaCasas({ apenasDestaque = false, comFiltro = false }: Props)
         <ul class="grade">
           {casas.map((casa, indice) => (
             <li key={casa.casaId}>
-              <CardCasa casa={casa} prioridade={indice === 0} />
+              {/* Na home o LCP é a foto do hero; o card está abaixo da dobra e não pode disputar banda com ela. */}
+              <CardCasa casa={casa} prioridade={indice === 0 && !apenasDestaque} />
             </li>
           ))}
         </ul>

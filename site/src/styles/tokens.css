@@ -17,6 +17,10 @@
   --cor-borda: #d9cdb8;
   --cor-erro: #9b1c1c;
   --cor-foco: #1d4ed8;
+  --cor-primaria-escura: #1f4129; /* rodapé e faixa de chamada */
+  --cor-sobre-escuro: #f1e9db;
+  --cor-foco-sobre-escuro: #ffffff; /* o azul de --cor-foco some sobre o verde escuro (1,7:1) */
+  --cor-destaque-suave: #eaf0e3; /* fundo de seções alternadas */
   --cor-ocupado: #5b4b3d; /* texto de dia ocupado, sobre o fundo hachurado */
   --cor-intervalo: #dcebdc; /* dias entre a entrada e a saída */
 
@@ -30,6 +34,8 @@
   --raio: 0.75rem;
   --largura-conteudo: 72rem;
   /* Fonte do sistema: zero webfont é o maior ganho fácil de LCP no 3G. */
+  /* Títulos com serifa do sistema: dá caráter sem custar uma webfont. */
+  --fonte-titulo: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --fonte: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --alvo-toque: 2.75rem; /* 44 px */
 }

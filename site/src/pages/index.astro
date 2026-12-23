@@ -1,25 +1,111 @@
 ---
 import Base from "../layouts/Base.astro";
 import { ListaCasas } from "../components/publico/ListaCasas";
+
+/**
+ * Foto da entrada da fazenda (`site/imagens-originais/`, gerada por `npm run imagens`).
+ * Duas versões da MESMA foto: o celular mostra um recorte largo (carrega menos), o
+ * desktop mostra a foto vertical inteira ao lado do texto.
+ */
+const LARGURAS = [480, 720, 960, 1200];
+const conjunto = (prefixo: string) => LARGURAS.map((l) => `/img/${prefixo}-${l}.webp ${l}w`).join(", ");
+const paisagem = conjunto("entrada-paisagem");
+const retrato = conjunto("entrada-retrato");
+const TAMANHO_RETRATO = "(min-width: 75rem) 520px, 40vw";
+const ALT_DA_FOTO =
+  "Estrada de terra entre árvores altas, com porteira e cerca de madeira, levando à casa de telhado laranja da fazenda";
 ---
 
 <Base
   titulo="Recanto Paraíso — casas de temporada na fazenda"
-  descricao="Casas de temporada em meio à natureza: lago, trilhas e sossego para a família. Veja as casas, os valores e fale direto com a gente."
+  descricao="Casas de temporada em meio à natureza. Veja as casas, as datas livres e o valor, e fale direto com o proprietário."
   contextoWhatsApp="home"
 >
+  <!-- A foto é o LCP da página: avisa o navegador antes de ele ler o HTML até ela. -->
+  <link slot="cabecalho" rel="preload" as="image" type="image/webp" imagesrcset={paisagem} imagesizes="100vw" media="(max-width: 59.99rem)" fetchpriority="high" />
+  <link slot="cabecalho" rel="preload" as="image" type="image/webp" imagesrcset={retrato} imagesizes={TAMANHO_RETRATO} media="(min-width: 60rem)" fetchpriority="high" />
+
   <section class="hero">
-    <div class="conteudo">
-      <h1>Descanse em meio à natureza</h1>
-      <p>
-        Casas de temporada na fazenda Recanto Paraíso, com lago, trilhas e muito sossego para toda a família.
-      </p>
-      <a class="botao" href="/casas">Ver as casas</a>
+    <div class="conteudo hero__grade">
+
+      <div class="hero__texto">
+        <p class="hero__sobretitulo">Casas de temporada</p>
+        <h1>Descanse em meio à natureza</h1>
+        <p class="hero__descricao">
+          Casas na fazenda Recanto Paraíso. Veja as datas livres, simule o valor e fale direto com o proprietário.
+        </p>
+        <div class="hero__acoes">
+          <a class="botao botao--grande" href="/casas">Ver as casas</a>
+          <a class="botao botao--grande botao--contorno" href="#como-funciona">Como funciona</a>
+        </div>
+        <ul class="hero__diferenciais">
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"></path></svg>
+            Combine direto com o proprietário
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"></path></svg>
+            Datas livres e valor na hora
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"></path></svg>
+            Sem taxa de plataforma
+          </li>
+        </ul>
+      </div>
+
+      <picture class="hero__foto">
+        <source media="(min-width: 60rem)" type="image/webp" srcset={retrato} sizes={TAMANHO_RETRATO} width="1200" height="1600" />
+        <img
+          src="/img/entrada-paisagem-720.webp"
+          srcset={paisagem}
+          sizes="100vw"
+          width="1200"
+          height="900"
+          alt={ALT_DA_FOTO}
+          fetchpriority="high"
+          decoding="async"
+        />
+      </picture>
     </div>
   </section>
 
   <section class="secao conteudo" aria-labelledby="titulo-destaques">
-    <h2 id="titulo-destaques">Nossas casas</h2>
+    <div class="secao__cabecalho">
+      <h2 id="titulo-destaques">Nossas casas</h2>
+      <p>Escolha a casa que combina com o seu grupo e confira fotos, comodidades e valores.</p>
+    </div>
     <ListaCasas client:load apenasDestaque />
+  </section>
+
+  <section class="secao secao--suave" id="como-funciona" aria-labelledby="titulo-como-funciona">
+    <div class="conteudo">
+      <div class="secao__cabecalho">
+        <h2 id="titulo-como-funciona">Como funciona</h2>
+        <p>Em três passos, sem cadastro e sem pagar nada pelo site.</p>
+      </div>
+      <ol class="passos">
+        <li class="passo">
+          <h3>Escolha a casa</h3>
+          <p>Compare as casas, veja as fotos, as comodidades e quantas pessoas cada uma comporta.</p>
+        </li>
+        <li class="passo">
+          <h3>Confira datas e valor</h3>
+          <p>O calendário mostra as noites livres e o simulador calcula o valor estimado na hora.</p>
+        </li>
+        <li class="passo">
+          <h3>Fale com o proprietário</h3>
+          <p>Combine os detalhes e o pagamento direto pelo WhatsApp. O site não cobra nada.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="chamada" aria-labelledby="titulo-chamada">
+    <div class="conteudo">
+      <h2 id="titulo-chamada">Pronto para escolher suas datas?</h2>
+      <p>Veja as casas disponíveis e descubra quanto fica a sua estadia.</p>
+      <a class="botao botao--grande botao--claro" href="/casas">Ver as casas</a>
+    </div>
   </section>
 </Base>

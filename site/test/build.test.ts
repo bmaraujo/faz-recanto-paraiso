@@ -41,6 +41,19 @@ describe("build de produção", () => {
     expect(comMock).toEqual([]);
   });
 
+  it("a foto do hero tem alt, dimensões, preload e todos os arquivos do srcset existem", () => {
+    const html = readFileSync(join(saida, "index.html"), "utf8");
+    const cabecalho = html.slice(0, html.indexOf("</head>"));
+
+    expect(cabecalho.match(/rel="preload"[^>]*as="image"/g) ?? []).toHaveLength(2);
+    expect(html).toMatch(/<img[^>]*alt="[^"]{20,}"[^>]*>/);
+    expect(html).toMatch(/<img[^>]*width="1200"[^>]*height="900"/);
+
+    const arquivos = new Set(html.match(/\/img\/entrada-[a-z]+-\d+\.webp/g));
+    expect(arquivos.size).toBe(8); // 2 recortes x 4 larguras
+    for (const arquivo of arquivos) expect(existsSync(join(saida, arquivo)), arquivo).toBe(true);
+  });
+
   it("não chama serviços de terceiros", () => {
     const html = readFileSync(join(saida, "index.html"), "utf8");
     expect(html).not.toMatch(/(src|href)="https?:\/\//);

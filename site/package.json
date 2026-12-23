@@ -10,7 +10,8 @@
     "preview": "astro preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "astro check"
+    "typecheck": "astro check",
+    "imagens": "node scripts/gerar-imagens.mjs"
   },
   "dependencies": {
     "@astrojs/preact": "^5.1.5",
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "happy-dom": "^21.0.4"
+    "happy-dom": "^21.0.4",
+    "sharp": "^0.34.5"
   }
 }
