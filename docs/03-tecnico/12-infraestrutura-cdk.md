@@ -185,9 +185,9 @@ Usar **EventBridge Scheduler**, não Rules: suporta fuso horário nativamente
 ### Stack `frontend` (bucket) e stack `cdn` (distribuição)
 
 > Implementação atual: o bloco abaixo vale, com estas diferenças — a distribuição está na stack
-> `cdn`; sem domínio próprio ainda (`*.cloudfront.net`, sem ACM); o `errorResponses` troca **só o 404**
-> (o 403 vem da API do backoffice e o corpo JSON não pode virar HTML; o OAC com `ListBucket` faz o S3
-> devolver 404 para chave inexistente); a CSP ainda não foi aplicada (o Astro emite script inline
+> `cdn`; sem domínio próprio ainda (`*.cloudfront.net`, sem ACM); não há `errorResponses`
+> (ele vale para a distribuição inteira e trocaria o corpo JSON dos 404/403 da API por HTML; o site
+> fica com o 404 padrão do S3 até haver outra forma de servir `/404.html` só para ele); a CSP ainda não foi aplicada (o Astro emite script inline
 > para hidratar as ilhas — precisa de hash/nonce, ver 05-conformidade/01-seguranca.md); o
 > cabeçalho `x-origem-cdn` (ADR-006) ainda não existe.
 
@@ -209,7 +209,7 @@ Distribution
   "/api/*"                → Function URL api-publica, allowedMethods: ALL,
                             política de cache por rota
   defaultRootObject: "index.html"
-  errorResponses: 403/404 → /404.html (status 404)
+  errorResponses: nenhum (afetaria os erros JSON da API; ver nota acima)
   responseHeadersPolicy: ver abaixo
   priceClass: PRICE_CLASS_ALL          ← inclui São Paulo; público é só brasileiro
   httpVersion: HTTP2_AND_3

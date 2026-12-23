@@ -36,9 +36,6 @@ const PREFIXO_MIDIA = "midia/*";
 /** Teto do cache das respostas da API: o servidor decide por `Cache-Control`, nunca passa disto. */
 const TTL_MAXIMO_API = cdk.Duration.hours(1);
 
-/** Erro de "não existe" demora a sumir do cache só alguns segundos (um deploy do site corrige). */
-const TTL_DO_ERRO_404 = cdk.Duration.seconds(10);
-
 export class StackCdn extends cdk.Stack {
   public readonly distribuicao: cloudfront.Distribution;
 
@@ -87,8 +84,10 @@ export class StackCdn extends cdk.Stack {
     const respostaSegura = new cloudfront.ResponseHeadersPolicy(this, "CabecalhosDeSeguranca", {
       securityHeadersBehavior: {
         strictTransportSecurity: {
-          accessControlMaxAge: cdk.Duration.days(730),
-          includeSubdomains: true,
+          // Prazo curto e sem `includeSubdomains` até o domínio próprio estar definido;
+          // depois, subir para 2 anos + subdomínios.
+          accessControlMaxAge: cdk.Duration.days(180),
+          includeSubdomains: false,
           override: true,
         },
         contentTypeOptions: { override: true },
@@ -166,16 +165,9 @@ export class StackCdn extends cdk.Stack {
           compress: true,
         },
       },
-      // Com `LIST` no OAC o S3 devolve 404 (e não 403) para chave inexistente. Só 404:
-      // 403 vem de verdade da API (admin sem token) e o corpo JSON não pode ser trocado.
-      errorResponses: [
-        {
-          httpStatus: 404,
-          responseHttpStatus: 404,
-          responsePagePath: "/404.html",
-          ttl: TTL_DO_ERRO_404,
-        },
-      ],
+      // Sem `errorResponses` de propósito: ele vale para a distribuição inteira e trocaria
+      // também o corpo JSON dos 404/403 da API (`/api/*`) por HTML. Enquanto não houver uma
+      // forma de trocar só o 404 do site, o S3 responde o próprio 404 (sem a página `/404.html`).
     });
 
     new cdk.CfnOutput(this, "UrlDoSite", { value: `https://${this.distribuicao.distributionDomainName}` });

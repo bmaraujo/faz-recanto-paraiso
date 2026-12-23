@@ -60,10 +60,8 @@ describe.each(["dev", "prod"] as const)("stage %s", (stage) => {
     });
   });
 
-  it("só troca o corpo do 404 (o 403 da API de admin não pode virar HTML)", () => {
-    const erros = distribuicao().CustomErrorResponses;
-    expect(erros).toHaveLength(1);
-    expect(erros[0]).toMatchObject({ ErrorCode: 404, ResponseCode: 404, ResponsePagePath: "/404.html" });
+  it("não troca o corpo de erros (os 404/403 JSON da API não podem virar HTML)", () => {
+    expect(distribuicao().CustomErrorResponses).toBeUndefined();
   });
 
   it("o bucket é lido por OAC e continua sem acesso público", () => {

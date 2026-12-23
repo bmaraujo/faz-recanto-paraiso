@@ -195,8 +195,8 @@ exports[`stage dev > stack cdn 1`] = `
               "ReferrerPolicy": "strict-origin-when-cross-origin",
             },
             "StrictTransportSecurity": {
-              "AccessControlMaxAgeSec": 63072000,
-              "IncludeSubdomains": true,
+              "AccessControlMaxAgeSec": 15552000,
+              "IncludeSubdomains": false,
               "Override": true,
             },
           },
@@ -314,14 +314,6 @@ exports[`stage dev > stack cdn 1`] = `
             },
           ],
           "Comment": "Recanto Paraiso (dev)",
-          "CustomErrorResponses": [
-            {
-              "ErrorCachingMinTTL": 10,
-              "ErrorCode": 404,
-              "ResponseCode": 404,
-              "ResponsePagePath": "/404.html",
-            },
-          ],
           "DefaultCacheBehavior": {
             "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
             "Compress": true,
@@ -1080,8 +1072,8 @@ exports[`stage prod > stack cdn 1`] = `
               "ReferrerPolicy": "strict-origin-when-cross-origin",
             },
             "StrictTransportSecurity": {
-              "AccessControlMaxAgeSec": 63072000,
-              "IncludeSubdomains": true,
+              "AccessControlMaxAgeSec": 15552000,
+              "IncludeSubdomains": false,
               "Override": true,
             },
           },
@@ -1199,14 +1191,6 @@ exports[`stage prod > stack cdn 1`] = `
             },
           ],
           "Comment": "Recanto Paraiso (prod)",
-          "CustomErrorResponses": [
-            {
-              "ErrorCachingMinTTL": 10,
-              "ErrorCode": 404,
-              "ResponseCode": 404,
-              "ResponsePagePath": "/404.html",
-            },
-          ],
           "DefaultCacheBehavior": {
             "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
             "Compress": true,

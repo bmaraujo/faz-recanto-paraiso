@@ -13,6 +13,9 @@ STAGE="${STAGE:-dev}"
 REGIAO="sa-east-1"
 PASTA="$(cd "$(dirname "$0")/.." && pwd)/dist"
 
+for subpasta in _astro img; do
+  [ -d "$PASTA/$subpasta" ] || { echo "dist/$subpasta não existe: build incompleto. Abortado." >&2; exit 1; }
+done
 [ -f "$PASTA/index.html" ] || { echo "dist/ não existe: rode 'npm run build -w site' antes." >&2; exit 1; }
 grep -rq "__DADOS_DE_EXEMPLO__" "$PASTA" && { echo "dist/ contém dados de exemplo (build com PUBLIC_API_MOCK?). Abortado." >&2; exit 1; }
 
@@ -27,8 +30,10 @@ DISTRIBUICAO="$(saida "RecantoParaisoCdn-$STAGE" IdDaDistribuicao)"
 
 NAO_APAGAR=(--exclude "midia/*")
 
-# 1) Arquivos com hash no nome: nunca mudam, cache de 1 ano.
-aws s3 sync "$PASTA/_astro" "s3://$BUCKET/_astro" --region "$REGIAO" --delete \
+# 1) Arquivos com hash no nome: nunca mudam, cache de 1 ano. SEM `--delete`: o HTML antigo
+# ainda pode estar em cache (navegador/CloudFront) e apontar para os assets da versão anterior.
+# Os antigos são pequenos; a limpeza fica por conta de uma lifecycle rule ou de uma rodada futura.
+aws s3 sync "$PASTA/_astro" "s3://$BUCKET/_astro" --region "$REGIAO" \
   --cache-control "public, max-age=31536000, immutable"
 
 # 2) Imagens do site (nome fixo): 1 dia.
