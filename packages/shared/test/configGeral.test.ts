@@ -5,6 +5,7 @@ import { projetarConfigGeralPublica, type ConfigGeral } from "../src/dominio/con
 const CONFIG_COMPLETA: ConfigGeral = {
   nomeFazenda: "Recanto Paraíso",
   whatsapp: "+5511999999999",
+  emailContato: "contato@exemplo.com.br",
   emailAdmin: "proprietario@exemplo.com.br",
   emailRemetente: "reservas@exemplo.com.br",
   emailResponder: "proprietario@exemplo.com.br",
@@ -27,13 +28,14 @@ const CONFIG_COMPLETA: ConfigGeral = {
 };
 
 describe("projetarConfigGeralPublica", () => {
-  it("devolve exatamente os 12 campos públicos de RN14, nenhum mais", () => {
+  it("devolve exatamente os 14 campos públicos de RN14, nenhum mais", () => {
     const publica = projetarConfigGeralPublica(CONFIG_COMPLETA);
 
     expect(Object.keys(publica).sort()).toEqual(
       [
         "antecedenciaMinimaDias",
         "devolveTaxaLimpeza",
+        "emailContato",
         "faixasCancelamento",
         "faq",
         "horarioCheckin",
@@ -72,6 +74,7 @@ describe("projetarConfigGeralPublica", () => {
     expect(publica).toEqual({
       nomeFazenda: "Recanto Paraíso",
       whatsapp: "+5511999999999",
+      emailContato: "contato@exemplo.com.br",
       horarioCheckin: "14:00",
       horarioCheckout: "12:00",
       antecedenciaMinimaDias: 1,

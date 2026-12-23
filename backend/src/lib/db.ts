@@ -648,7 +648,10 @@ const CONFIG_GERAL_PADRAO: ConfigGeral = {
   horarioCheckout: "12:00",
   maxSolicitacoesPendentesPorEmail: 3,
   nomeFazenda: "",
-  whatsapp: "",
+  // Contato do proprietário (público por natureza: aparece no botão e no rodapé). Valor
+  // inicial até a Fase 2 permitir editar; quando o item existir no banco, ele prevalece.
+  whatsapp: "+5531999409956",
+  emailContato: "wallacepa@gmail.com",
   emailAdmin: "",
   emailRemetente: "",
   emailResponder: "",

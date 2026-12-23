@@ -119,6 +119,7 @@ function resumoDe(casa: CasaPublicaDetalhe, destaque: boolean): CasaPublicaResum
 const CONFIG: ConfigGeralPublica = {
   nomeFazenda: "Recanto Paraíso",
   whatsapp: "+5535999999999",
+  emailContato: "contato@exemplo.com.br",
   horarioCheckin: "15:00",
   horarioCheckout: "11:00",
   antecedenciaMinimaDias: 1,
