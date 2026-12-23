@@ -19,6 +19,7 @@
  * garante unicidade sem essa aposta.
  */
 import * as cdk from "aws-cdk-lib";
+import * as iam from "aws-cdk-lib/aws-iam";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import type { Construct } from "constructs";
 
@@ -50,6 +51,35 @@ export class StackFrontend extends cdk.Stack {
       // pelo próprio CDK, mesmo que o stack seja destruído.
       autoDeleteObjects: !config.retemBucketAoDestruirStack,
     });
+
+    // Leitura pelo CloudFront (OAC). A distribuição vive na stack `cdn`, que depende
+    // desta; se o CDK gerasse a política a partir da distribuição, haveria referência
+    // circular entre as stacks. Por isso a política mora aqui e casa por padrão de ARN:
+    // qualquer distribuição DESTA conta (e só ela) pode ler. O bucket só tem conteúdo
+    // público (site e fotos), e nada fora do CloudFront enxerga o bucket (BLOCK_ALL).
+    const distribuicoesDestaConta = `arn:${cdk.Aws.PARTITION}:cloudfront::${cdk.Aws.ACCOUNT_ID}:distribution/*`;
+    const principalCloudFront = new iam.ServicePrincipal("cloudfront.amazonaws.com");
+    const condicaoDaConta = { StringLike: { "AWS:SourceArn": distribuicoesDestaConta } };
+    this.bucket.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: "LeituraPeloCloudFront",
+        principals: [principalCloudFront],
+        actions: ["s3:GetObject"],
+        resources: [this.bucket.arnForObjects("*")],
+        conditions: condicaoDaConta,
+      }),
+    );
+    // `ListBucket` faz o S3 responder 404 (e não 403) para chave inexistente, o que
+    // permite trocar só o 404 pela página de erro sem mexer no 403 da API.
+    this.bucket.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: "ListagemPeloCloudFront",
+        principals: [principalCloudFront],
+        actions: ["s3:ListBucket"],
+        resources: [this.bucket.bucketArn],
+        conditions: condicaoDaConta,
+      }),
+    );
 
     new cdk.CfnOutput(this, "NomeDoBucket", { value: this.bucket.bucketName });
   }
