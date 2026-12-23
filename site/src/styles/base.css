@@ -347,3 +347,164 @@ a {
   z-index: 10;
   box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
 }
+
+/* ---- Simulador: calendário e cotação ---- */
+.simulador > * + * {
+  margin-top: var(--espaco-4);
+}
+.calendario__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--espaco-2);
+}
+.calendario__titulo {
+  margin: 0;
+  text-transform: capitalize;
+}
+.calendario__mes-botao {
+  min-width: var(--alvo-toque);
+  min-height: var(--alvo-toque);
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: var(--cor-primaria);
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+.calendario__mes-botao:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.calendario__grade {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.calendario__grade th {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--cor-texto-suave);
+  padding-bottom: var(--espaco-1);
+  text-transform: capitalize;
+}
+.calendario__grade td {
+  padding: 2px;
+}
+.dia {
+  width: 100%;
+  min-height: var(--alvo-toque);
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dia[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+/* Ocupado: hachura + tachado, nunca só cor (acessibilidade). */
+.dia--ocupado {
+  background: repeating-linear-gradient(135deg, var(--cor-borda) 0 4px, var(--cor-superficie) 4px 8px);
+  color: var(--cor-ocupado);
+  text-decoration: line-through;
+  opacity: 1;
+}
+/* Dia de saída (RN6): a noite anterior é ocupada e esta está livre — meia célula marcada. */
+.dia--saida {
+  background: linear-gradient(135deg, var(--cor-borda) 0 50%, var(--cor-superficie) 50% 100%);
+}
+.dia--fora {
+  background: transparent;
+  opacity: 0.35;
+}
+.dia--no-intervalo {
+  background: var(--cor-intervalo);
+}
+.dia--selecionado {
+  background: var(--cor-primaria);
+  color: var(--cor-sobre-primaria);
+  border-color: var(--cor-primaria);
+  opacity: 1;
+}
+.calendario__legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2) var(--espaco-4);
+  padding: 0;
+  margin: var(--espaco-3) 0 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--cor-texto-suave);
+}
+.dia-amostra {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  vertical-align: -0.15rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: 0.25rem;
+  background: var(--cor-superficie);
+}
+.dia-amostra--ocupado {
+  background: repeating-linear-gradient(135deg, var(--cor-borda) 0 3px, var(--cor-superficie) 3px 6px);
+}
+.dia-amostra--selecionado {
+  background: var(--cor-primaria);
+}
+.calendario__instrucao,
+.calendario__aviso {
+  margin: var(--espaco-3) 0 0;
+  font-weight: 700;
+}
+.calendario__aviso--alerta {
+  color: var(--cor-erro);
+}
+.campo {
+  display: grid;
+  gap: var(--espaco-1);
+}
+.campo label {
+  font-weight: 700;
+}
+.campo input {
+  min-height: var(--alvo-toque);
+  max-width: 8rem;
+  padding: 0 var(--espaco-3);
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio);
+  font: inherit;
+}
+.campo__ajuda {
+  color: var(--cor-texto-suave);
+}
+.campo__ajuda--alerta {
+  color: var(--cor-erro);
+  font-weight: 700;
+}
+.cotacao__resumo {
+  font-weight: 700;
+}
+.cotacao__total th,
+.cotacao__total td {
+  font-size: 1.25rem;
+  border-bottom: 0;
+}
+.cotacao__por-noite {
+  margin: var(--espaco-2) 0;
+  color: var(--cor-texto-suave);
+}
+.cotacao__nota {
+  color: var(--cor-texto-suave);
+  font-style: italic;
+}
+.cotacao__estimativa {
+  background: var(--cor-fundo);
+  border-radius: var(--raio);
+  padding: var(--espaco-3);
+  font-size: 0.9375rem;
+}

@@ -18,10 +18,17 @@ import { definirNoindex } from "../../lib/seo";
 import { contar, descreverCama, rotuloComodidade } from "../../lib/rotulos";
 import { useConfigPublica } from "../../lib/useConfigPublica";
 import { useRecurso, type EstadoRecurso } from "../../lib/useRecurso";
-import { definirContextoWhatsApp, montarMensagem, montarUrlWhatsApp } from "../../lib/whatsapp";
+import { useContextoWhatsApp } from "../../lib/useContextoWhatsApp";
+import {
+  definirContextoWhatsApp,
+  lerContextoWhatsApp,
+  montarMensagem,
+  montarUrlWhatsApp,
+} from "../../lib/whatsapp";
 import { Carregando, Erro } from "./Estados";
 import { Galeria } from "./Galeria";
 import { PrecosDaCasa } from "./PrecosDaCasa";
+import { SimuladorDeEstadia } from "./SimuladorDeEstadia";
 
 const NOME_DO_SITE = "Recanto Paraíso";
 
@@ -43,7 +50,12 @@ function usarCabecalhoDaCasa(casa: CasaPublicaDetalhe | undefined): void {
     if (casa === undefined) return;
     document.title = `${casa.nome} | ${NOME_DO_SITE}`;
     document.querySelector('meta[name="description"]')?.setAttribute("content", casa.resumo);
-    definirContextoWhatsApp({ tipo: "casa", nomeDaCasa: casa.nome });
+    // O simulador (filho) pode já ter registrado as datas da URL; o efeito do pai roda
+    // depois do dele e não pode apagá-las.
+    const atual = lerContextoWhatsApp();
+    if (!(atual.tipo === "casa" && atual.nomeDaCasa === casa.nome)) {
+      definirContextoWhatsApp({ tipo: "casa", nomeDaCasa: casa.nome });
+    }
     return () => definirContextoWhatsApp({ tipo: "home" });
   }, [casa]);
 }
@@ -70,6 +82,7 @@ export function DetalheCasa() {
 
   // O número do WhatsApp só importa para o botão; falhar aqui não deve derrubar a página.
   const estadoConfig = useConfigPublica();
+  const contextoWhatsApp = useContextoWhatsApp({ tipo: "home" });
 
   if (estado.situacao === "carregando") return <Carregando />;
   if (estado.situacao === "erro") {
@@ -78,7 +91,8 @@ export function DetalheCasa() {
   if (casa === undefined) return null;
 
   const numero = estadoConfig.situacao === "ok" ? estadoConfig.dados.whatsapp : undefined;
-  const urlWhatsApp = montarUrlWhatsApp(numero, montarMensagem({ tipo: "casa", nomeDaCasa: casa.nome }));
+  const contextoDaCasa = contextoWhatsApp.tipo === "casa" ? contextoWhatsApp : { tipo: "casa" as const, nomeDaCasa: casa.nome };
+  const urlWhatsApp = montarUrlWhatsApp(numero, montarMensagem(contextoDaCasa));
 
   return (
     <article class="detalhe">
@@ -143,6 +157,7 @@ export function DetalheCasa() {
       </div>
 
       <aside>
+        <SimuladorDeEstadia casa={casa} />
         <PrecosDaCasa precos={casa.precos} />
         <p>
           Check-in a partir das {casa.horarioCheckin}; check-out até as {casa.horarioCheckout}.

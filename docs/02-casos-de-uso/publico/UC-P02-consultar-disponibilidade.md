@@ -133,8 +133,11 @@ refatoração futura.
 
 | Arquivo | O que faz |
 |---|---|
-| `site/src/components/publico/Calendario.tsx` | Ilha Preact, `client:visible` |
-| `site/src/lib/api.ts` | Cliente com timeout de 10 s e `AbortController` |
+| `site/src/components/publico/Calendario.tsx` | Grade do mês, teclado e ARIA (só apresentação) |
+| `site/src/components/publico/SimuladorDeEstadia.tsx` | Ilha que une calendário, hóspedes e cotação |
+| `site/src/lib/calendario.ts` | Regras puras: janela, estado do dia, seleção, carregamento em pedaços |
+| `site/src/lib/useDisponibilidade.ts` | Hook que acumula os pedaços de 3 meses |
+| `site/src/lib/api.ts` | Cliente com timeout de 10 s (`AbortSignal.timeout`) |
 
 Estado do componente:
 

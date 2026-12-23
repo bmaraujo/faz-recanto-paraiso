@@ -53,6 +53,7 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 31 | 2026-12-22 | 0 | — | **Segundo deploy de `dev`** (só a stack de backend mudou: `dynamodb:BatchGetItem` na `api-publica` e o código novo das duas Lambdas) e **validação de ponta a ponta no ambiente real**: casa de teste criada, com preços, 3 fotos enviadas ao S3, galeria reordenada/editada/excluída, ativação, vitrine pública e exclusão da casa — 35 verificações, todas ok. Só documentação | _pendente_ |
 | 32 | 2026-12-22 | 1 | UC-A05 | Bloqueio de datas: `POST`/`GET /api/admin/bloqueios` e `DELETE /api/admin/bloqueios/{bloqueioId}`. `domain/bloqueios.ts` (noites inclusivas, o que impede o bloqueio, quais noites a remoção pode apagar — puro); `lib/bloqueios.ts` (transação bloqueio + noites, condição que nunca sobrescreve reserva, remoção só do que é do bloqueio, listagem por GSI1); `handlers/admin-bloqueios.ts`; `criarBloqueioSchema`/`consultaBloqueiosSchema`. `lerCorpoJson` passa para `lib/http.ts` e `ehUlid` para o `shared`. Casa com bloqueio futuro passa a recusar exclusão de verdade (RN14 do UC-A02) | _pendente_ |
 | 33 | 2026-12-22 | 1 | UC-P01, UC-P07 (parcial) | **Primeiro corte do `site/`** (Astro 6 + Preact, workspace npm): home, `/casas` com filtro por capacidade, detalhe `/casas/<slug>` (galeria simples, comodidades, camas, regras, localização, valores), `/404` e botão de WhatsApp (link `wa.me`). Tudo lido da **API viva no navegador** ([ADR-012](../adr/ADR-012-site-consome-api-viva.md)), com modo mock offline. Faltam calendário, simulador, páginas de texto, lightbox e SEO por casa. `@recanto/shared` ganhou subcaminhos `/slug`, `/formato` e `/datas` | _pendente_ |
+| 34 | 2026-12-23 | 1 | UC-P02, UC-P03 | **Calendário de disponibilidade e simulador de preço no site**: calendário de um mês com navegação (carrega a disponibilidade em pedaços de 3 meses e acumula), hóspedes e cotação (valor local instantâneo com a mesma `calcularCotacao` do servidor, confirmado por `POST /api/cotacao` com debounce), pré-seleção por `?checkin=&checkout=` e datas na mensagem do WhatsApp. `PeriodoEspecialPublico` ganhou o campo `tipo` (contrato público, aditivo). Teste de interação com `happy-dom` | _pendente_ |
 
 **Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
 As entregas 27, 28 e 29 estão em branches próprias, empilhadas (28 nasce de
@@ -127,7 +128,7 @@ Route 53, CloudFront Function, OAC — depende da pendência de domínio, 8.1);
 `stack-observabilidade` (alarmes, Budgets, SNS). `dev` está deployado
 (entrega 27); `prod` não — e o `siteUrl` de `prod` ainda é um placeholder.
 
-### `site/` — 43 testes
+### `site/` — 109 testes
 
 Astro 6 (estático) + ilhas Preact, CSS com custom properties, fonte do sistema,
 zero script de terceiro. `lib/` concentra a lógica testável: `api.ts` (cliente
@@ -689,9 +690,36 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     (`lib/useConfigPublica.ts`), vindo da revisão do PR #25. Os hooks não têm teste
     automatizado (sem DOM no ambiente de teste); o `definirNoindex` tem.
 
+81. **`PeriodoEspecialPublico` passou a expor `tipo` (`FERIADO`/`TEMPORADA`).** Revisa a
+    decisão do `03-api-publica.md` de omiti-lo. No servidor feriado vence temporada
+    mesmo com diária menor; sem o tipo, o navegador não reproduz a precedência e o
+    valor local diverge do oficial numa estadia que cruza os dois. Mudança aditiva;
+    não é dado sensível. Cache de 300 s do detalhe: durante esse tempo o navegador
+    pode receber a resposta antiga, sem `tipo` (ver questões abertas).
+82. **Cotação local = `calcularCotacao` do `shared` com a config reconstruída da API
+    pública** (`configPrecosDePublicos`). Um teste de propriedade (300 casos, com
+    feriado e temporada sobrepostos) exige o mesmo total, mínimo e valores linha a
+    linha; derrubado por mutação (tratar tudo como temporada). Só o `periodoNome`
+    pode diferir num empate exato de diária, porque a lista pública vem reordenada.
+83. **Desvios deliberados do texto dos UCs.** (a) UC-P03 A3: com menos noites que o
+    mínimo a função devolve ERRO, não cotação, então a tela mostra a mensagem sem o
+    detalhamento (o UC pede os dois). (b) UC-P03 A1: sem datas não há "a partir de
+    R$ X" no simulador (os valores já estão na tabela ao lado). (c) UC-P02 usa um mês
+    por vez, não 2 em telas largas. (d) A ilha do detalhe é `client:only`, não
+    `client:visible`.
+84. **`happy-dom` como dependência de desenvolvimento do `site`**, para testar a
+    interação do simulador (hooks, efeitos, cliques). Não substitui um navegador
+    real: foco, layout e toque continuam sem verificação.
+
 ---
 
 ## Questões abertas para a próxima entrega
+
+- **Resposta antiga em cache sem `tipo`.** O detalhe tem `max-age=300`: logo após o
+  deploy do backend, um navegador pode ter o JSON sem `tipo`. `configPrecosDePublicos`
+  então não acha feriado nem temporada e a cotação local fica sem os períodos
+  especiais até o servidor confirmar (e o valor dele vence). Janela de 5 minutos.
+- **Calendário e simulador nunca vistos num navegador** (só no DOM simulado).
 
 - **Site sem validação em navegador nem Lighthouse.** O LCP depende de HTML+JS e só
   depois da API; a meta ≥ 90 não foi medida. `PUBLIC_API_PROXY` aponta o dev para a

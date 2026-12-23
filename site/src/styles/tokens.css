@@ -17,6 +17,8 @@
   --cor-borda: #d9cdb8;
   --cor-erro: #9b1c1c;
   --cor-foco: #1d4ed8;
+  --cor-ocupado: #5b4b3d; /* texto de dia ocupado, sobre o fundo hachurado */
+  --cor-intervalo: #dcebdc; /* dias entre a entrada e a saída */
 
   --espaco-1: 0.25rem;
   --espaco-2: 0.5rem;
