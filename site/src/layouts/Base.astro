@@ -5,6 +5,7 @@
  */
 import "../styles/base.css";
 import { BotaoWhatsApp } from "../components/publico/BotaoWhatsApp";
+import { ContatoDoRodape } from "../components/publico/ContatoDoRodape";
 
 interface Props {
   titulo: string;
@@ -14,7 +15,6 @@ interface Props {
 }
 
 const { titulo, descricao, contextoWhatsApp = "lista" } = Astro.props;
-const ano = new Date().getFullYear();
 ---
 
 <!doctype html>
@@ -62,12 +62,9 @@ const ano = new Date().getFullYear();
               <li><a href="/casas">Casas</a></li>
             </ul>
           </nav>
-          <div>
-            <h2>Contato</h2>
-            <p>Dúvidas e reservas pelo WhatsApp, no botão no canto da tela.</p>
-          </div>
+          <ContatoDoRodape client:idle />
         </div>
-        <p class="rodape__legal">© {ano} Recanto Paraíso. Este site não processa pagamentos.</p>
+        <p class="rodape__legal">Recanto Paraíso. Este site não processa pagamentos.</p>
       </div>
     </footer>
 

@@ -129,6 +129,11 @@ a {
 .rodape a {
   color: inherit;
 }
+/* O anel azul padrão tem ~1,7:1 sobre o verde escuro; WCAG 1.4.11 pede 3:1. */
+.rodape :focus-visible,
+.chamada :focus-visible {
+  outline-color: var(--cor-foco-sobre-escuro);
+}
 .rodape__grade {
   display: grid;
   gap: var(--espaco-4);
@@ -213,6 +218,8 @@ a {
   gap: var(--espaco-4);
 }
 .hero__foto {
+  /* No DOM o texto vem primeiro (leitor de tela lê o título antes da foto); no celular a foto sobe. */
+  order: -1;
   display: block;
   /* No celular a foto vai de ponta a ponta, sem moldura. */
   margin-inline: calc(50% - 50vw);
@@ -283,11 +290,8 @@ a {
     align-items: center;
     gap: var(--espaco-6);
   }
-  .hero__texto {
-    order: 1;
-  }
   .hero__foto {
-    order: 2;
+    order: 0;
     position: relative;
     margin-inline: 0;
   }

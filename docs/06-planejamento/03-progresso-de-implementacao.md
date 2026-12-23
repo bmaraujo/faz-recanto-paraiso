@@ -54,6 +54,7 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 32 | 2026-12-22 | 1 | UC-A05 | Bloqueio de datas: `POST`/`GET /api/admin/bloqueios` e `DELETE /api/admin/bloqueios/{bloqueioId}`. `domain/bloqueios.ts` (noites inclusivas, o que impede o bloqueio, quais noites a remoção pode apagar — puro); `lib/bloqueios.ts` (transação bloqueio + noites, condição que nunca sobrescreve reserva, remoção só do que é do bloqueio, listagem por GSI1); `handlers/admin-bloqueios.ts`; `criarBloqueioSchema`/`consultaBloqueiosSchema`. `lerCorpoJson` passa para `lib/http.ts` e `ehUlid` para o `shared`. Casa com bloqueio futuro passa a recusar exclusão de verdade (RN14 do UC-A02) | `d1d9193` |
 | 33 | 2026-12-22 | 1 | UC-P01, UC-P07 (parcial) | **Primeiro corte do `site/`** (Astro 6 + Preact, workspace npm): home, `/casas` com filtro por capacidade, detalhe `/casas/<slug>` (galeria simples, comodidades, camas, regras, localização, valores), `/404` e botão de WhatsApp (link `wa.me`). Tudo lido da **API viva no navegador** ([ADR-012](../adr/ADR-012-site-consome-api-viva.md)), com modo mock offline. Faltam calendário, simulador, páginas de texto, lightbox e SEO por casa. `@recanto/shared` ganhou subcaminhos `/slug`, `/formato` e `/datas` | `a9250ee`, `5d38d0c`, `8eabe41` |
 | 34 | 2026-12-23 | 1 | UC-P02, UC-P03 | **Calendário de disponibilidade e simulador de preço no site**: calendário de um mês com navegação (carrega a disponibilidade em pedaços de 3 meses e acumula), hóspedes e cotação (valor local instantâneo com a mesma `calcularCotacao` do servidor, confirmado por `POST /api/cotacao` com debounce), pré-seleção por `?checkin=&checkout=` e datas na mensagem do WhatsApp. `PeriodoEspecialPublico` ganhou o campo `tipo` (contrato público, aditivo). Teste de interação com `happy-dom` | _pendente_ |
+| 35 | 2026-12-23 | 1 | UC-P01 (home) | **Home redesenhada em volta da foto da entrada da fazenda**: hero em duas colunas (foto vertical inteira no desktop; recorte largo no celular), WebP responsivo gerado por script versionado (`npm run imagens -w site`, sem metadados), seção "Como funciona", faixa de chamada, cabeçalho, rodapé e cards refinados. Revisão do PR #29: card da home sem prioridade de imagem (o hero é o LCP), anel de foco claro nas seções escuras, rodapé que só cita o WhatsApp quando ele existe, `rem` nos `media`, ordem de leitura e sem ano congelado | _pendente_ |
 
 **Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
 As entregas 27, 28 e 29 estão em branches próprias, empilhadas (28 nasce de
@@ -714,6 +715,12 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
 ---
 
 ## Questões abertas para a próxima entrega
+
+- **Fotos em `public/img/` sem versão no nome.** Ao trocar a foto, o nome é o mesmo; com
+  um TTL longo no CloudFront o público continua vendo a antiga até invalidar, e com TTL
+  curto rebaixa 56–600 KB a cada visita. Decidir junto com a política de cache do
+  CloudFront: hash no nome (o script gera um manifesto que a home lê) ou passo de
+  invalidação documentado. Não há CDN ainda, então não é problema hoje.
 
 - **Resposta antiga em cache sem `tipo`.** O detalhe tem `max-age=300`: logo após o
   deploy do backend, um navegador pode ter o JSON sem `tipo`. `configPrecosDePublicos`

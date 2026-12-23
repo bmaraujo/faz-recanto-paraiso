@@ -22,24 +22,11 @@ const ALT_DA_FOTO =
   contextoWhatsApp="home"
 >
   <!-- A foto é o LCP da página: avisa o navegador antes de ele ler o HTML até ela. -->
-  <link slot="cabecalho" rel="preload" as="image" type="image/webp" imagesrcset={paisagem} imagesizes="100vw" media="(max-width: 959px)" fetchpriority="high" />
-  <link slot="cabecalho" rel="preload" as="image" type="image/webp" imagesrcset={retrato} imagesizes={TAMANHO_RETRATO} media="(min-width: 960px)" fetchpriority="high" />
+  <link slot="cabecalho" rel="preload" as="image" type="image/webp" imagesrcset={paisagem} imagesizes="100vw" media="(max-width: 59.99rem)" fetchpriority="high" />
+  <link slot="cabecalho" rel="preload" as="image" type="image/webp" imagesrcset={retrato} imagesizes={TAMANHO_RETRATO} media="(min-width: 60rem)" fetchpriority="high" />
 
   <section class="hero">
     <div class="conteudo hero__grade">
-      <picture class="hero__foto">
-        <source media="(min-width: 960px)" type="image/webp" srcset={retrato} sizes={TAMANHO_RETRATO} width="1200" height="1600" />
-        <img
-          src="/img/entrada-paisagem-720.webp"
-          srcset={paisagem}
-          sizes="100vw"
-          width="1200"
-          height="900"
-          alt={ALT_DA_FOTO}
-          fetchpriority="high"
-          decoding="async"
-        />
-      </picture>
 
       <div class="hero__texto">
         <p class="hero__sobretitulo">Casas de temporada</p>
@@ -66,6 +53,20 @@ const ALT_DA_FOTO =
           </li>
         </ul>
       </div>
+
+      <picture class="hero__foto">
+        <source media="(min-width: 60rem)" type="image/webp" srcset={retrato} sizes={TAMANHO_RETRATO} width="1200" height="1600" />
+        <img
+          src="/img/entrada-paisagem-720.webp"
+          srcset={paisagem}
+          sizes="100vw"
+          width="1200"
+          height="900"
+          alt={ALT_DA_FOTO}
+          fetchpriority="high"
+          decoding="async"
+        />
+      </picture>
     </div>
   </section>
 
