@@ -138,7 +138,16 @@ Sem cache.
 | `packages/shared/src/precos.ts` | `calcularCotacao` — **a mesma função** usada no servidor e no navegador |
 | `backend/src/domain/precos.ts` | Reexporta de `shared`; nenhuma lógica duplicada |
 | `backend/src/handlers/api-publica.ts` | Rota `POST /api/cotacao` |
-| `site/src/components/publico/Cotacao.tsx` | Ilha Preact |
+| `site/src/components/publico/Cotacao.tsx` | Detalhamento e aviso de estimativa |
+| `site/src/lib/cotacao.ts` | Cálculo local, escolha local × servidor, limite de hóspedes |
+| `site/src/lib/useCotacaoDoServidor.ts` | Confirmação no servidor com debounce de 400 ms |
+| `packages/shared/src/dominio/precosPublicos.ts` | Reconstrói a config de preços a partir da API pública |
+
+> **Desvio (2026-12-23):** a config que o navegador usa vem de `GET /api/casas/{slug}`
+> (`precos`), não "publicada no HTML"; para a precedência feriado > temporada o
+> contrato público passou a trazer o `tipo` de cada período. Com menos noites que o
+> mínimo, `calcularCotacao` devolve erro (não cotação): a tela mostra a mensagem, sem
+> detalhamento. Ver decisões 81–83 do progresso.
 
 ### Por que a função é compartilhada
 

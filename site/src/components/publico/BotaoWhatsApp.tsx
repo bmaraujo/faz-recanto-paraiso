@@ -3,16 +3,9 @@
  * A mensagem acompanha a página (`lib/whatsapp.ts`). Sem número configurado, ou se a
  * configuração não carrega, o botão simplesmente não aparece (A4) — nada quebra.
  */
-import { useEffect, useState } from "preact/hooks";
-
 import { useConfigPublica } from "../../lib/useConfigPublica";
-import {
-  assinarContextoWhatsApp,
-  lerContextoWhatsApp,
-  montarMensagem,
-  montarUrlWhatsApp,
-  type ContextoWhatsApp,
-} from "../../lib/whatsapp";
+import { useContextoWhatsApp } from "../../lib/useContextoWhatsApp";
+import { montarMensagem, montarUrlWhatsApp } from "../../lib/whatsapp";
 
 interface Props {
   /** O que a página declara de si no HTML; a ilha da casa pode refiná-lo depois. */
@@ -21,11 +14,7 @@ interface Props {
 
 export function BotaoWhatsApp({ contextoInicial }: Props) {
   const estado = useConfigPublica();
-  const [contexto, definirContexto] = useState<ContextoWhatsApp>(() =>
-    lerContextoWhatsApp().tipo === "casa" ? lerContextoWhatsApp() : { tipo: contextoInicial },
-  );
-
-  useEffect(() => assinarContextoWhatsApp(definirContexto), []);
+  const contexto = useContextoWhatsApp({ tipo: contextoInicial });
 
   if (estado.situacao !== "ok") return null;
   const url = montarUrlWhatsApp(estado.dados.whatsapp, montarMensagem(contexto));

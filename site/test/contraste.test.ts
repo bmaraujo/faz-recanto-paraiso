@@ -33,6 +33,9 @@ describe("contraste mínimo de 4,5:1 (WCAG AA)", () => {
     ["cor-primaria", "cor-fundo"],
     ["cor-primaria", "cor-superficie"],
     ["cor-erro", "cor-superficie"],
+    ["cor-ocupado", "cor-superficie"], // dia ocupado: texto sobre a parte clara da hachura
+    ["cor-ocupado", "cor-borda"], // ...e sobre a parte escura
+    ["cor-texto", "cor-intervalo"], // dias entre a entrada e a saída
   ])("%s sobre %s", (frente, fundo) => {
     expect(contraste(cor(frente), cor(fundo))).toBeGreaterThanOrEqual(4.5);
   });

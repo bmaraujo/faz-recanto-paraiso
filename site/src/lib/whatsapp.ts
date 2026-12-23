@@ -5,6 +5,7 @@
  * derrubaria o Lighthouse. A mensagem nasce do contexto da página (RN2) e nunca
  * contém token de acesso (RN4) — esta função nem recebe um.
  */
+import { formatarDataPtBr } from "@recanto/shared/datas";
 
 /** E3: mensagem longa demais é cortada ANTES do encode. */
 export const TAMANHO_MAXIMO_MENSAGEM = 500;
@@ -12,18 +13,23 @@ export const TAMANHO_MAXIMO_MENSAGEM = 500;
 export type ContextoWhatsApp =
   | { tipo: "home" }
   | { tipo: "lista" }
-  | { tipo: "casa"; nomeDaCasa: string };
+  | { tipo: "casa"; nomeDaCasa: string; checkin?: string; checkout?: string };
 
 const MENSAGEM_PADRAO: Record<"home" | "lista", string> = {
   home: "Olá! Vi o site do Recanto Paraíso e gostaria de informações sobre aluguel.",
   lista: "Olá! Vi as casas no site do Recanto Paraíso e gostaria de informações.",
 };
 
+function mensagemDaCasa(contexto: Extract<ContextoWhatsApp, { tipo: "casa" }>): string {
+  if (contexto.checkin !== undefined && contexto.checkout !== undefined) {
+    const periodo = `${formatarDataPtBr(contexto.checkin)} a ${formatarDataPtBr(contexto.checkout)}`;
+    return `Olá! Tenho interesse na ${contexto.nomeDaCasa} de ${periodo}. Está disponível?`;
+  }
+  return `Olá! Tenho interesse na ${contexto.nomeDaCasa}. Poderia me passar mais informações?`;
+}
+
 export function montarMensagem(contexto: ContextoWhatsApp): string {
-  const mensagem =
-    contexto.tipo === "casa"
-      ? `Olá! Tenho interesse na ${contexto.nomeDaCasa}. Poderia me passar mais informações?`
-      : MENSAGEM_PADRAO[contexto.tipo];
+  const mensagem = contexto.tipo === "casa" ? mensagemDaCasa(contexto) : MENSAGEM_PADRAO[contexto.tipo];
   return mensagem.slice(0, TAMANHO_MAXIMO_MENSAGEM);
 }
 

@@ -4,6 +4,9 @@
  * (garantido por `test/build.test.ts`, que procura o marcador abaixo no `dist/`).
  */
 import type { CasaPublicaDetalhe, CasaPublicaResumo, ConfigGeralPublica } from "@recanto/shared";
+import { hojeEmSaoPaulo, noitesDe, somarDias } from "@recanto/shared/datas";
+import { calcularCotacao, ehErroCotacao } from "@recanto/shared/precos";
+import { configPrecosDePublicos } from "@recanto/shared/precos-publicos";
 
 import { ErroApi } from "../../lib/api";
 
@@ -65,7 +68,7 @@ const LAGO: CasaPublicaDetalhe = {
     minNoitesPadrao: 2,
     maxNoites: 30,
     periodosEspeciais: [
-      { nome: "Réveillon", inicio: "2026-12-29", fim: "2027-01-02", diariaCentavos: 120_000, minNoites: 4 },
+      { tipo: "FERIADO", nome: "Réveillon", inicio: "2026-12-29", fim: "2027-01-02", diariaCentavos: 120_000, minNoites: 4 },
     ],
   },
   horarioCheckin: "15:00",
@@ -130,14 +133,67 @@ const CONFIG: ConfigGeralPublica = {
 };
 
 const CASAS_POR_SLUG = new Map([LAGO, MATA].map((casa) => [casa.slug, casa]));
+const CASAS_POR_ID = new Map([LAGO, MATA].map((casa) => [casa.casaId, casa]));
+
+/** Estadias de mentira, sempre no futuro próximo, para o calendário ter o que mostrar. */
+const ESTADIAS_OCUPADAS: readonly (readonly [inicioEmDias: number, noites: number])[] = [
+  [8, 3],
+  [20, 5],
+  [45, 2],
+];
+
+function noitesOcupadasDeExemplo(de: string, ate: string): string[] {
+  const hoje = hojeEmSaoPaulo(new Date());
+  return ESTADIAS_OCUPADAS.flatMap(([inicio, noites]) => noitesDe(somarDias(hoje, inicio), somarDias(hoje, inicio + noites)))
+    .filter((noite) => noite >= de && noite <= ate);
+}
+
+function responderCotacao(corpo: unknown): unknown {
+  const pedido = corpo as { casaId: string; checkin: string; checkout: string; hospedes: number };
+  const casa = CASAS_POR_ID.get(pedido.casaId);
+  if (casa === undefined) throw new ErroApi("NAO_ENCONTRADO", 404);
+
+  const resultado = calcularCotacao(configPrecosDePublicos(casa.precos, casa.capacidadeMaxima), {
+    checkin: pedido.checkin,
+    checkout: pedido.checkout,
+    hospedes: pedido.hospedes,
+    hoje: hojeEmSaoPaulo(new Date()),
+    configGeral: { antecedenciaMinimaDias: CONFIG.antecedenciaMinimaDias, janelaReservaMeses: CONFIG.janelaReservaMeses },
+  });
+  if (ehErroCotacao(resultado)) {
+    throw new ErroApi("REGRA", 422, { erro: resultado.erro, mensagem: resultado.mensagem, detalhes: resultado.detalhes });
+  }
+
+  const ocupadas = new Set(noitesOcupadasDeExemplo(pedido.checkin, pedido.checkout));
+  const indisponiveis = noitesDe(pedido.checkin, pedido.checkout).filter((noite) => ocupadas.has(noite));
+  return {
+    ...resultado,
+    disponivel: indisponiveis.length === 0,
+    noitesIndisponiveis: indisponiveis,
+    estimativa: true,
+    avisoEstimativa: "Valor estimado. O valor final é confirmado pelo proprietário.",
+  };
+}
 
 function esperar(ms: number): Promise<void> {
   return new Promise((resolver) => setTimeout(resolver, ms));
 }
 
 /** Responde como a API real responderia, com a latência de uma rede móvel boa. */
-export async function responderMock(caminho: string): Promise<unknown> {
+export async function responderMock(caminho: string, corpo?: unknown): Promise<unknown> {
   await esperar(LATENCIA_MS);
+
+  if (caminho === "/api/cotacao") return responderCotacao(corpo);
+
+  const disponibilidade = /^\/api\/casas\/([^/]+)\/disponibilidade\?(.*)$/.exec(caminho);
+  if (disponibilidade !== null) {
+    const casaId = decodeURIComponent(disponibilidade[1] as string);
+    if (!CASAS_POR_ID.has(casaId)) throw new ErroApi("NAO_ENCONTRADO", 404);
+    const consulta = new URLSearchParams(disponibilidade[2]);
+    const de = consulta.get("de") ?? "";
+    const ate = consulta.get("ate") ?? "";
+    return { casaId, de, ate, noitesOcupadas: noitesOcupadasDeExemplo(de, ate) };
+  }
 
   if (caminho === "/api/casas") {
     return { casas: [resumoDe(LAGO, true), resumoDe(MATA, false)] };
