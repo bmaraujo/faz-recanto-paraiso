@@ -21,6 +21,7 @@ import * as cdk from "aws-cdk-lib";
 import { REGIAO_FIXA, carregarConfig, sufixoStage } from "../config/index.js";
 import { StackAuth } from "../lib/stack-auth.js";
 import { StackBackend } from "../lib/stack-backend.js";
+import { StackCdn } from "../lib/stack-cdn.js";
 import { StackDados } from "../lib/stack-dados.js";
 import { StackFrontend } from "../lib/stack-frontend.js";
 
@@ -45,11 +46,18 @@ const frontend = new StackFrontend(app, sufixoStage("RecantoParaisoFrontend", co
   config,
   env,
 });
-new StackBackend(app, sufixoStage("RecantoParaisoBackend", config.stage), {
+const backend = new StackBackend(app, sufixoStage("RecantoParaisoBackend", config.stage), {
   config,
   env,
   tabela: dados.tabela,
   userPool: auth.userPool,
   userPoolClient: auth.userPoolClient,
   bucket: frontend.bucket,
+});
+new StackCdn(app, sufixoStage("RecantoParaisoCdn", config.stage), {
+  config,
+  env,
+  bucket: frontend.bucket,
+  apiPublicaUrl: backend.apiPublicaUrl,
+  apiAdminUrl: backend.apiAdminUrl,
 });

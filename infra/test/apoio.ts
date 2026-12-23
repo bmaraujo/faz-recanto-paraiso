@@ -3,6 +3,7 @@ import * as cdk from "aws-cdk-lib";
 import { carregarConfig, type Stage } from "../config/index.js";
 import { StackAuth } from "../lib/stack-auth.js";
 import { StackBackend } from "../lib/stack-backend.js";
+import { StackCdn } from "../lib/stack-cdn.js";
 import { StackDados } from "../lib/stack-dados.js";
 import { StackFrontend } from "../lib/stack-frontend.js";
 
@@ -15,7 +16,7 @@ import { StackFrontend } from "../lib/stack-frontend.js";
  */
 export function sintetizar(
   stage: Stage,
-): { dados: StackDados; auth: StackAuth; frontend: StackFrontend; backend: StackBackend } {
+): { dados: StackDados; auth: StackAuth; frontend: StackFrontend; backend: StackBackend; cdn: StackCdn } {
   const app = new cdk.App();
   const config = carregarConfig(stage);
   const env = { account: "123456789012", region: "sa-east-1" };
@@ -32,5 +33,13 @@ export function sintetizar(
     bucket: frontend.bucket,
   });
 
-  return { dados, auth, frontend, backend };
+  const cdn = new StackCdn(app, `TesteCdn${stage}`, {
+    config,
+    env,
+    bucket: frontend.bucket,
+    apiPublicaUrl: backend.apiPublicaUrl,
+    apiAdminUrl: backend.apiAdminUrl,
+  });
+
+  return { dados, auth, frontend, backend, cdn };
 }

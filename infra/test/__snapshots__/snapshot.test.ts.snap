@@ -137,6 +137,323 @@ exports[`stage dev > stack auth 1`] = `
 }
 `;
 
+exports[`stage dev > stack cdn 1`] = `
+{
+  "Outputs": {
+    "IdDaDistribuicao": {
+      "Value": {
+        "Ref": "Distribuicao056F2606",
+      },
+    },
+    "NomeDoBucketDoSite": {
+      "Value": {
+        "Fn::ImportValue": "TesteFrontenddev:ExportsOutputRefBucket83908E7781C90AC0",
+      },
+    },
+    "UrlDoSite": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            "https://",
+            {
+              "Fn::GetAtt": [
+                "Distribuicao056F2606",
+                "DomainName",
+              ],
+            },
+          ],
+        ],
+      },
+    },
+  },
+  "Parameters": {},
+  "Resources": {
+    "CabecalhosDeSeguranca685396CE": {
+      "Properties": {
+        "ResponseHeadersPolicyConfig": {
+          "CustomHeadersConfig": {
+            "Items": [
+              {
+                "Header": "Permissions-Policy",
+                "Override": true,
+                "Value": "geolocation=(), camera=(), microphone=(), payment=()",
+              },
+            ],
+          },
+          "Name": "TesteCdndevCabecalhosDeSeguranca9272CA9D",
+          "SecurityHeadersConfig": {
+            "ContentTypeOptions": {
+              "Override": true,
+            },
+            "FrameOptions": {
+              "FrameOption": "DENY",
+              "Override": true,
+            },
+            "ReferrerPolicy": {
+              "Override": true,
+              "ReferrerPolicy": "strict-origin-when-cross-origin",
+            },
+            "StrictTransportSecurity": {
+              "AccessControlMaxAgeSec": 15552000,
+              "IncludeSubdomains": false,
+              "Override": true,
+            },
+          },
+        },
+      },
+      "Type": "AWS::CloudFront::ResponseHeadersPolicy",
+    },
+    "CacheDaApi1467AA6B": {
+      "Properties": {
+        "CachePolicyConfig": {
+          "Comment": "API publica: obedece o Cache-Control da origem",
+          "DefaultTTL": 0,
+          "MaxTTL": 3600,
+          "MinTTL": 0,
+          "Name": "TesteCdndevCacheDaApi1F015205-sa-east-1",
+          "ParametersInCacheKeyAndForwardedToOrigin": {
+            "CookiesConfig": {
+              "CookieBehavior": "none",
+            },
+            "EnableAcceptEncodingBrotli": true,
+            "EnableAcceptEncodingGzip": true,
+            "HeadersConfig": {
+              "HeaderBehavior": "none",
+            },
+            "QueryStringsConfig": {
+              "QueryStringBehavior": "all",
+            },
+          },
+        },
+      },
+      "Type": "AWS::CloudFront::CachePolicy",
+    },
+    "CacheDaMidia43A5FCC6": {
+      "Properties": {
+        "CachePolicyConfig": {
+          "Comment": "Midia das casas: 1 ano",
+          "DefaultTTL": 31536000,
+          "MaxTTL": 31536000,
+          "MinTTL": 86400,
+          "Name": "TesteCdndevCacheDaMidiaF1D3AD2A-sa-east-1",
+          "ParametersInCacheKeyAndForwardedToOrigin": {
+            "CookiesConfig": {
+              "CookieBehavior": "none",
+            },
+            "EnableAcceptEncodingBrotli": true,
+            "EnableAcceptEncodingGzip": true,
+            "HeadersConfig": {
+              "HeaderBehavior": "none",
+            },
+            "QueryStringsConfig": {
+              "QueryStringBehavior": "none",
+            },
+          },
+        },
+      },
+      "Type": "AWS::CloudFront::CachePolicy",
+    },
+    "Distribuicao056F2606": {
+      "Properties": {
+        "DistributionConfig": {
+          "CacheBehaviors": [
+            {
+              "AllowedMethods": [
+                "GET",
+                "HEAD",
+                "OPTIONS",
+                "PUT",
+                "PATCH",
+                "POST",
+                "DELETE",
+              ],
+              "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+              "Compress": true,
+              "OriginRequestPolicyId": "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+              "PathPattern": "/api/admin/*",
+              "ResponseHeadersPolicyId": {
+                "Ref": "CabecalhosDeSeguranca685396CE",
+              },
+              "TargetOriginId": "TesteCdndevDistribuicaoOrigin20D6024A0",
+              "ViewerProtocolPolicy": "redirect-to-https",
+            },
+            {
+              "AllowedMethods": [
+                "GET",
+                "HEAD",
+                "OPTIONS",
+                "PUT",
+                "PATCH",
+                "POST",
+                "DELETE",
+              ],
+              "CachePolicyId": {
+                "Ref": "CacheDaApi1467AA6B",
+              },
+              "Compress": true,
+              "OriginRequestPolicyId": "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+              "PathPattern": "/api/*",
+              "ResponseHeadersPolicyId": {
+                "Ref": "CabecalhosDeSeguranca685396CE",
+              },
+              "TargetOriginId": "TesteCdndevDistribuicaoOrigin37F4DD26E",
+              "ViewerProtocolPolicy": "redirect-to-https",
+            },
+            {
+              "CachePolicyId": {
+                "Ref": "CacheDaMidia43A5FCC6",
+              },
+              "Compress": true,
+              "PathPattern": "midia/*",
+              "ResponseHeadersPolicyId": {
+                "Ref": "CabecalhosDeSeguranca685396CE",
+              },
+              "TargetOriginId": "TesteCdndevDistribuicaoOrigin17632246C",
+              "ViewerProtocolPolicy": "redirect-to-https",
+            },
+          ],
+          "Comment": "Recanto Paraiso (dev)",
+          "DefaultCacheBehavior": {
+            "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+            "Compress": true,
+            "FunctionAssociations": [
+              {
+                "EventType": "viewer-request",
+                "FunctionARN": {
+                  "Fn::GetAtt": [
+                    "ReescritaDeRota1E0E7CB9",
+                    "FunctionARN",
+                  ],
+                },
+              },
+            ],
+            "ResponseHeadersPolicyId": {
+              "Ref": "CabecalhosDeSeguranca685396CE",
+            },
+            "TargetOriginId": "TesteCdndevDistribuicaoOrigin17632246C",
+            "ViewerProtocolPolicy": "redirect-to-https",
+          },
+          "DefaultRootObject": "index.html",
+          "Enabled": true,
+          "HttpVersion": "http2and3",
+          "IPV6Enabled": true,
+          "Origins": [
+            {
+              "DomainName": {
+                "Fn::ImportValue": "TesteFrontenddev:ExportsOutputFnGetAttBucket83908E77RegionalDomainName2BE53631",
+              },
+              "Id": "TesteCdndevDistribuicaoOrigin17632246C",
+              "OriginAccessControlId": {
+                "Fn::GetAtt": [
+                  "DistribuicaoOrigin1S3OriginAccessControl260338A3",
+                  "Id",
+                ],
+              },
+              "S3OriginConfig": {
+                "OriginAccessIdentity": "",
+              },
+            },
+            {
+              "CustomOriginConfig": {
+                "OriginProtocolPolicy": "https-only",
+                "OriginSSLProtocols": [
+                  "TLSv1.2",
+                ],
+              },
+              "DomainName": {
+                "Fn::Select": [
+                  2,
+                  {
+                    "Fn::Split": [
+                      "/",
+                      {
+                        "Fn::ImportValue": "TesteBackenddev:ExportsOutputFnGetAttApiAdminFunctionUrl3C007A4CFunctionUrl119C2BC4",
+                      },
+                    ],
+                  },
+                ],
+              },
+              "Id": "TesteCdndevDistribuicaoOrigin20D6024A0",
+            },
+            {
+              "CustomOriginConfig": {
+                "OriginProtocolPolicy": "https-only",
+                "OriginSSLProtocols": [
+                  "TLSv1.2",
+                ],
+              },
+              "DomainName": {
+                "Fn::Select": [
+                  2,
+                  {
+                    "Fn::Split": [
+                      "/",
+                      {
+                        "Fn::ImportValue": "TesteBackenddev:ExportsOutputFnGetAttApiPublicaFunctionUrl1EC1EF61FunctionUrlB71C4D94",
+                      },
+                    ],
+                  },
+                ],
+              },
+              "Id": "TesteCdndevDistribuicaoOrigin37F4DD26E",
+            },
+          ],
+          "PriceClass": "PriceClass_All",
+        },
+      },
+      "Type": "AWS::CloudFront::Distribution",
+    },
+    "DistribuicaoOrigin1S3OriginAccessControl260338A3": {
+      "Properties": {
+        "OriginAccessControlConfig": {
+          "Name": "TesteCdndevDistribuicaoOrigin1S3OriginAccessControl4F9E38F1",
+          "OriginAccessControlOriginType": "s3",
+          "SigningBehavior": "always",
+          "SigningProtocol": "sigv4",
+        },
+      },
+      "Type": "AWS::CloudFront::OriginAccessControl",
+    },
+    "ReescritaDeRota1E0E7CB9": {
+      "Properties": {
+        "AutoPublish": true,
+        "FunctionCode": "
+var SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+var SHELL = '/detalhe-da-casa/index.html';
+
+function handler(event) {
+  var request = event.request;
+  var uri = request.uri;
+
+  if (uri.indexOf('/casas/') === 0) {
+    var slug = uri.slice(7).replace(/\\/$/, '');
+    if (slug.length >= 3 && slug.length <= 60 && SLUG.test(slug)) {
+      request.uri = SHELL;
+      return request;
+    }
+  }
+
+  if (uri.slice(-1) === '/') {
+    request.uri = uri + 'index.html';
+  } else if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) {
+    request.uri = uri + '/index.html';
+  }
+  return request;
+}
+",
+        "FunctionConfig": {
+          "Comment": "Reescreve /casas/<slug> para o shell e pastas para index.html",
+          "Runtime": "cloudfront-js-2.0",
+        },
+        "Name": "sa-east-1TesteCdndevReescritaDeRota3D45F057",
+      },
+      "Type": "AWS::CloudFront::Function",
+    },
+  },
+}
+`;
+
 exports[`stage dev > stack dados 1`] = `
 {
   "Outputs": {
@@ -251,6 +568,17 @@ exports[`stage dev > stack frontend 1`] = `
         "Fn::GetAtt": [
           "Bucket83908E77",
           "Arn",
+        ],
+      },
+    },
+    "ExportsOutputFnGetAttBucket83908E77RegionalDomainName2BE53631": {
+      "Export": {
+        "Name": "TesteFrontenddev:ExportsOutputFnGetAttBucket83908E77RegionalDomainName2BE53631",
+      },
+      "Value": {
+        "Fn::GetAtt": [
+          "Bucket83908E77",
+          "RegionalDomainName",
         ],
       },
     },
@@ -406,6 +734,82 @@ exports[`stage dev > stack frontend 1`] = `
                   ],
                 },
               ],
+            },
+            {
+              "Action": "s3:GetObject",
+              "Condition": {
+                "StringLike": {
+                  "AWS:SourceArn": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":cloudfront::",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":distribution/*",
+                      ],
+                    ],
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudfront.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "Bucket83908E77",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "LeituraPeloCloudFront",
+            },
+            {
+              "Action": "s3:ListBucket",
+              "Condition": {
+                "StringLike": {
+                  "AWS:SourceArn": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":cloudfront::",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":distribution/*",
+                      ],
+                    ],
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudfront.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::GetAtt": [
+                  "Bucket83908E77",
+                  "Arn",
+                ],
+              },
+              "Sid": "ListagemPeloCloudFront",
             },
           ],
           "Version": "2012-10-17",
@@ -610,6 +1014,323 @@ exports[`stage prod > stack auth 1`] = `
 }
 `;
 
+exports[`stage prod > stack cdn 1`] = `
+{
+  "Outputs": {
+    "IdDaDistribuicao": {
+      "Value": {
+        "Ref": "Distribuicao056F2606",
+      },
+    },
+    "NomeDoBucketDoSite": {
+      "Value": {
+        "Fn::ImportValue": "TesteFrontendprod:ExportsOutputRefBucket83908E7781C90AC0",
+      },
+    },
+    "UrlDoSite": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            "https://",
+            {
+              "Fn::GetAtt": [
+                "Distribuicao056F2606",
+                "DomainName",
+              ],
+            },
+          ],
+        ],
+      },
+    },
+  },
+  "Parameters": {},
+  "Resources": {
+    "CabecalhosDeSeguranca685396CE": {
+      "Properties": {
+        "ResponseHeadersPolicyConfig": {
+          "CustomHeadersConfig": {
+            "Items": [
+              {
+                "Header": "Permissions-Policy",
+                "Override": true,
+                "Value": "geolocation=(), camera=(), microphone=(), payment=()",
+              },
+            ],
+          },
+          "Name": "TesteCdnprodCabecalhosDeSegurancaC7E24E24",
+          "SecurityHeadersConfig": {
+            "ContentTypeOptions": {
+              "Override": true,
+            },
+            "FrameOptions": {
+              "FrameOption": "DENY",
+              "Override": true,
+            },
+            "ReferrerPolicy": {
+              "Override": true,
+              "ReferrerPolicy": "strict-origin-when-cross-origin",
+            },
+            "StrictTransportSecurity": {
+              "AccessControlMaxAgeSec": 15552000,
+              "IncludeSubdomains": false,
+              "Override": true,
+            },
+          },
+        },
+      },
+      "Type": "AWS::CloudFront::ResponseHeadersPolicy",
+    },
+    "CacheDaApi1467AA6B": {
+      "Properties": {
+        "CachePolicyConfig": {
+          "Comment": "API publica: obedece o Cache-Control da origem",
+          "DefaultTTL": 0,
+          "MaxTTL": 3600,
+          "MinTTL": 0,
+          "Name": "TesteCdnprodCacheDaApi487B3C72-sa-east-1",
+          "ParametersInCacheKeyAndForwardedToOrigin": {
+            "CookiesConfig": {
+              "CookieBehavior": "none",
+            },
+            "EnableAcceptEncodingBrotli": true,
+            "EnableAcceptEncodingGzip": true,
+            "HeadersConfig": {
+              "HeaderBehavior": "none",
+            },
+            "QueryStringsConfig": {
+              "QueryStringBehavior": "all",
+            },
+          },
+        },
+      },
+      "Type": "AWS::CloudFront::CachePolicy",
+    },
+    "CacheDaMidia43A5FCC6": {
+      "Properties": {
+        "CachePolicyConfig": {
+          "Comment": "Midia das casas: 1 ano",
+          "DefaultTTL": 31536000,
+          "MaxTTL": 31536000,
+          "MinTTL": 86400,
+          "Name": "TesteCdnprodCacheDaMidia18ACD777-sa-east-1",
+          "ParametersInCacheKeyAndForwardedToOrigin": {
+            "CookiesConfig": {
+              "CookieBehavior": "none",
+            },
+            "EnableAcceptEncodingBrotli": true,
+            "EnableAcceptEncodingGzip": true,
+            "HeadersConfig": {
+              "HeaderBehavior": "none",
+            },
+            "QueryStringsConfig": {
+              "QueryStringBehavior": "none",
+            },
+          },
+        },
+      },
+      "Type": "AWS::CloudFront::CachePolicy",
+    },
+    "Distribuicao056F2606": {
+      "Properties": {
+        "DistributionConfig": {
+          "CacheBehaviors": [
+            {
+              "AllowedMethods": [
+                "GET",
+                "HEAD",
+                "OPTIONS",
+                "PUT",
+                "PATCH",
+                "POST",
+                "DELETE",
+              ],
+              "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+              "Compress": true,
+              "OriginRequestPolicyId": "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+              "PathPattern": "/api/admin/*",
+              "ResponseHeadersPolicyId": {
+                "Ref": "CabecalhosDeSeguranca685396CE",
+              },
+              "TargetOriginId": "TesteCdnprodDistribuicaoOrigin227F62DCA",
+              "ViewerProtocolPolicy": "redirect-to-https",
+            },
+            {
+              "AllowedMethods": [
+                "GET",
+                "HEAD",
+                "OPTIONS",
+                "PUT",
+                "PATCH",
+                "POST",
+                "DELETE",
+              ],
+              "CachePolicyId": {
+                "Ref": "CacheDaApi1467AA6B",
+              },
+              "Compress": true,
+              "OriginRequestPolicyId": "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+              "PathPattern": "/api/*",
+              "ResponseHeadersPolicyId": {
+                "Ref": "CabecalhosDeSeguranca685396CE",
+              },
+              "TargetOriginId": "TesteCdnprodDistribuicaoOrigin3F2D7A7E4",
+              "ViewerProtocolPolicy": "redirect-to-https",
+            },
+            {
+              "CachePolicyId": {
+                "Ref": "CacheDaMidia43A5FCC6",
+              },
+              "Compress": true,
+              "PathPattern": "midia/*",
+              "ResponseHeadersPolicyId": {
+                "Ref": "CabecalhosDeSeguranca685396CE",
+              },
+              "TargetOriginId": "TesteCdnprodDistribuicaoOrigin15E8910BC",
+              "ViewerProtocolPolicy": "redirect-to-https",
+            },
+          ],
+          "Comment": "Recanto Paraiso (prod)",
+          "DefaultCacheBehavior": {
+            "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+            "Compress": true,
+            "FunctionAssociations": [
+              {
+                "EventType": "viewer-request",
+                "FunctionARN": {
+                  "Fn::GetAtt": [
+                    "ReescritaDeRota1E0E7CB9",
+                    "FunctionARN",
+                  ],
+                },
+              },
+            ],
+            "ResponseHeadersPolicyId": {
+              "Ref": "CabecalhosDeSeguranca685396CE",
+            },
+            "TargetOriginId": "TesteCdnprodDistribuicaoOrigin15E8910BC",
+            "ViewerProtocolPolicy": "redirect-to-https",
+          },
+          "DefaultRootObject": "index.html",
+          "Enabled": true,
+          "HttpVersion": "http2and3",
+          "IPV6Enabled": true,
+          "Origins": [
+            {
+              "DomainName": {
+                "Fn::ImportValue": "TesteFrontendprod:ExportsOutputFnGetAttBucket83908E77RegionalDomainName2BE53631",
+              },
+              "Id": "TesteCdnprodDistribuicaoOrigin15E8910BC",
+              "OriginAccessControlId": {
+                "Fn::GetAtt": [
+                  "DistribuicaoOrigin1S3OriginAccessControl260338A3",
+                  "Id",
+                ],
+              },
+              "S3OriginConfig": {
+                "OriginAccessIdentity": "",
+              },
+            },
+            {
+              "CustomOriginConfig": {
+                "OriginProtocolPolicy": "https-only",
+                "OriginSSLProtocols": [
+                  "TLSv1.2",
+                ],
+              },
+              "DomainName": {
+                "Fn::Select": [
+                  2,
+                  {
+                    "Fn::Split": [
+                      "/",
+                      {
+                        "Fn::ImportValue": "TesteBackendprod:ExportsOutputFnGetAttApiAdminFunctionUrl3C007A4CFunctionUrl119C2BC4",
+                      },
+                    ],
+                  },
+                ],
+              },
+              "Id": "TesteCdnprodDistribuicaoOrigin227F62DCA",
+            },
+            {
+              "CustomOriginConfig": {
+                "OriginProtocolPolicy": "https-only",
+                "OriginSSLProtocols": [
+                  "TLSv1.2",
+                ],
+              },
+              "DomainName": {
+                "Fn::Select": [
+                  2,
+                  {
+                    "Fn::Split": [
+                      "/",
+                      {
+                        "Fn::ImportValue": "TesteBackendprod:ExportsOutputFnGetAttApiPublicaFunctionUrl1EC1EF61FunctionUrlB71C4D94",
+                      },
+                    ],
+                  },
+                ],
+              },
+              "Id": "TesteCdnprodDistribuicaoOrigin3F2D7A7E4",
+            },
+          ],
+          "PriceClass": "PriceClass_All",
+        },
+      },
+      "Type": "AWS::CloudFront::Distribution",
+    },
+    "DistribuicaoOrigin1S3OriginAccessControl260338A3": {
+      "Properties": {
+        "OriginAccessControlConfig": {
+          "Name": "TesteCdnprodDistribuicaoOrigin1S3OriginAccessControl1173E47C",
+          "OriginAccessControlOriginType": "s3",
+          "SigningBehavior": "always",
+          "SigningProtocol": "sigv4",
+        },
+      },
+      "Type": "AWS::CloudFront::OriginAccessControl",
+    },
+    "ReescritaDeRota1E0E7CB9": {
+      "Properties": {
+        "AutoPublish": true,
+        "FunctionCode": "
+var SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+var SHELL = '/detalhe-da-casa/index.html';
+
+function handler(event) {
+  var request = event.request;
+  var uri = request.uri;
+
+  if (uri.indexOf('/casas/') === 0) {
+    var slug = uri.slice(7).replace(/\\/$/, '');
+    if (slug.length >= 3 && slug.length <= 60 && SLUG.test(slug)) {
+      request.uri = SHELL;
+      return request;
+    }
+  }
+
+  if (uri.slice(-1) === '/') {
+    request.uri = uri + 'index.html';
+  } else if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) {
+    request.uri = uri + '/index.html';
+  }
+  return request;
+}
+",
+        "FunctionConfig": {
+          "Comment": "Reescreve /casas/<slug> para o shell e pastas para index.html",
+          "Runtime": "cloudfront-js-2.0",
+        },
+        "Name": "sa-east-1TesteCdnprodReescritaDeRota098D1A49",
+      },
+      "Type": "AWS::CloudFront::Function",
+    },
+  },
+}
+`;
+
 exports[`stage prod > stack dados 1`] = `
 {
   "Outputs": {
@@ -727,6 +1448,17 @@ exports[`stage prod > stack frontend 1`] = `
         ],
       },
     },
+    "ExportsOutputFnGetAttBucket83908E77RegionalDomainName2BE53631": {
+      "Export": {
+        "Name": "TesteFrontendprod:ExportsOutputFnGetAttBucket83908E77RegionalDomainName2BE53631",
+      },
+      "Value": {
+        "Fn::GetAtt": [
+          "Bucket83908E77",
+          "RegionalDomainName",
+        ],
+      },
+    },
     "ExportsOutputRefBucket83908E7781C90AC0": {
       "Export": {
         "Name": "TesteFrontendprod:ExportsOutputRefBucket83908E7781C90AC0",
@@ -815,6 +1547,82 @@ exports[`stage prod > stack frontend 1`] = `
                   ],
                 },
               ],
+            },
+            {
+              "Action": "s3:GetObject",
+              "Condition": {
+                "StringLike": {
+                  "AWS:SourceArn": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":cloudfront::",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":distribution/*",
+                      ],
+                    ],
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudfront.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "Bucket83908E77",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "LeituraPeloCloudFront",
+            },
+            {
+              "Action": "s3:ListBucket",
+              "Condition": {
+                "StringLike": {
+                  "AWS:SourceArn": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":cloudfront::",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":distribution/*",
+                      ],
+                    ],
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudfront.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::GetAtt": [
+                  "Bucket83908E77",
+                  "Arn",
+                ],
+              },
+              "Sid": "ListagemPeloCloudFront",
             },
           ],
           "Version": "2012-10-17",

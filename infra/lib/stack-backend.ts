@@ -47,6 +47,8 @@ const DIRETORIO_DIST_BACKEND = path.resolve(process.cwd(), "../backend/dist/hand
 export class StackBackend extends cdk.Stack {
   public readonly apiPublica: lambda.Function;
   public readonly apiAdmin: lambda.Function;
+  public readonly apiPublicaUrl: lambda.FunctionUrl;
+  public readonly apiAdminUrl: lambda.FunctionUrl;
 
   constructor(scope: Construct, id: string, props: PropsStackBackend) {
     super(scope, id, props);
@@ -67,7 +69,7 @@ export class StackBackend extends cdk.Stack {
     // só, em vez de um GetItem por casa (UC-P01). dynamodb:Scan nunca é concedido
     // (regra do projeto).
     tabela.grant(this.apiPublica, "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query");
-    this.apiPublica.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
+    this.apiPublicaUrl = this.apiPublica.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
 
     this.apiAdmin = new LambdaNode(this, "ApiAdmin", {
       nomeArquivo: "api-admin",
@@ -109,6 +111,6 @@ export class StackBackend extends cdk.Stack {
         resources: [bucket.arnForObjects("midia/casas/*")],
       }),
     );
-    this.apiAdmin.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
+    this.apiAdminUrl = this.apiAdmin.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
   }
 }

@@ -14,7 +14,8 @@ infra/
 │  ├─ stack-dados.ts              DynamoDB, SSM
 │  ├─ stack-auth.ts               Cognito User Pool, App Client, domínio, grupo
 │  ├─ stack-backend.ts            Lambdas, Function URLs, IAM, EventBridge, SES
-│  ├─ stack-frontend.ts           S3, CloudFront, ACM, Route 53, CloudFront Function
+│  ├─ stack-frontend.ts           S3 (site + mídia) e a política de leitura do CloudFront
+│  ├─ stack-cdn.ts                CloudFront, CloudFront Function (ACM e Route 53 quando houver domínio)
 │  ├─ stack-observabilidade.ts    alarmes, Budgets, SNS
 │  └─ constructs/
 │     ├─ lambda-node.ts           construct padrão de Lambda (runtime, arm64, log, env)
@@ -30,7 +31,8 @@ infra/
 |---|---|
 | `dados` | Contém a tabela. **Nunca** deve ser destruída junto com o resto. `RETAIN` + deletion protection |
 | `auth` | O User Pool, se recriado, perde o usuário admin. Isolar reduz o risco |
-| `frontend` | Mudanças no CloudFront levam ~15 min de deploy. Isolar evita prender o deploy do backend |
+| `frontend` | O bucket S3. Nasce antes do `backend` (que escreve fotos nele) |
+| `cdn` | A distribuição CloudFront (mudanças levam ~15 min de deploy; isolar evita prender o deploy do backend). **Fica à parte do `frontend`** porque depende do `backend` (Function URLs) e o `backend` depende do bucket: juntos seriam uma dependência circular. Pelo mesmo motivo a política do bucket que libera o CloudFront mora no `frontend` e casa por padrão de ARN (`distribution/*` da conta), não pela distribuição específica |
 | `backend` | Onde quase todo deploy acontece. Rápido e frequente |
 | `observabilidade` | Depende das outras; muda raramente |
 
@@ -180,7 +182,14 @@ cron-ical:    rate(30 minutes)        — só habilitado se houver canal ativo
 Usar **EventBridge Scheduler**, não Rules: suporta fuso horário nativamente
 (`America/Sao_Paulo`) e é o serviço atual para agendamento.
 
-### Stack `frontend`
+### Stack `frontend` (bucket) e stack `cdn` (distribuição)
+
+> Implementação atual: o bloco abaixo vale, com estas diferenças — a distribuição está na stack
+> `cdn`; sem domínio próprio ainda (`*.cloudfront.net`, sem ACM); não há `errorResponses`
+> (ele vale para a distribuição inteira e trocaria o corpo JSON dos 404/403 da API por HTML; o site
+> fica com o 404 padrão do S3 até haver outra forma de servir `/404.html` só para ele); a CSP ainda não foi aplicada (o Astro emite script inline
+> para hidratar as ilhas — precisa de hash/nonce, ver 05-conformidade/01-seguranca.md); o
+> cabeçalho `x-origem-cdn` (ADR-006) ainda não existe.
 
 ```
 Bucket
@@ -200,7 +209,7 @@ Distribution
   "/api/*"                → Function URL api-publica, allowedMethods: ALL,
                             política de cache por rota
   defaultRootObject: "index.html"
-  errorResponses: 403/404 → /404.html (status 404)
+  errorResponses: nenhum (afetaria os erros JSON da API; ver nota acima)
   responseHeadersPolicy: ver abaixo
   priceClass: PRICE_CLASS_ALL          ← inclui São Paulo; público é só brasileiro
   httpVersion: HTTP2_AND_3
