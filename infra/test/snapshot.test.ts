@@ -28,7 +28,7 @@ function templateEstavel(stack: Stack): unknown {
 }
 
 describe.each(["dev", "prod"] as const)("stage %s", (stage) => {
-  const { dados, auth, frontend, cdn } = sintetizar(stage);
+  const { dados, auth, frontend, cdn, cicd } = sintetizar(stage);
 
   it("stack dados", () => {
     expect(templateEstavel(dados)).toMatchSnapshot();
@@ -44,5 +44,9 @@ describe.each(["dev", "prod"] as const)("stage %s", (stage) => {
 
   it("stack cdn", () => {
     expect(templateEstavel(cdn)).toMatchSnapshot();
+  });
+
+  it("stack cicd", () => {
+    expect(templateEstavel(cicd)).toMatchSnapshot();
   });
 });

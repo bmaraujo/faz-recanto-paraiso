@@ -1,0 +1,38 @@
+# Verificação de cada PR e de cada push na main.
+#
+# Este workflow NUNCA recebe credenciais da AWS: ele roda código de PR (inclusive de forks,
+# o repositório é público). Por isso: `permissions` só de leitura e nenhum `id-token`.
+# Nunca use `pull_request_target` aqui.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+        with:
+          cache: npm
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Testes unitários
+        run: npm test
+      - name: Testes de integração (DynamoDB Local)
+        run: npm run test:integracao -w backend

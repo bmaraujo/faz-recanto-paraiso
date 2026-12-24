@@ -1,0 +1,143 @@
+# Deploy disparado ao PUBLICAR uma release.
+#
+#   release (pré-lançamento ou não)  ->  verificar  ->  deploy-dev (sem aprovação)
+#   release (não pré-lançamento)                    ->  deploy-prod (EXIGE aprovação manual)
+#
+# Segurança (o repositório é público) - docs/03-tecnico/12-infraestrutura-cdk.md#cicd:
+# - A AWS é acessada por OIDC (sem chave guardada). A role confia SOMENTE no Environment
+#   deste job (`repo:<dono>/<repo>:environment:<dev|prod>`), então só os jobs abaixo a assumem.
+# - Nada de `pull_request_target`; este workflow só dispara em `release`.
+# - Valores vindos da release (tag, nome, corpo) NUNCA entram direto num `run:`: passam
+#   por `env:` e são validados. Quem controla o nome da tag não pode controlar um comando.
+# - As credenciais só são pedidas DEPOIS de instalar e compilar tudo, para que scripts de
+#   instalação de pacotes npm nunca as vejam.
+# - Actions fixadas por SHA do commit (uma tag como `@v4` pode ser reescrita).
+name: Deploy
+
+on:
+  release:
+    types: [published]
+
+# Nenhuma permissão por padrão; cada job pede só o que usa.
+permissions: {}
+
+# Dois deploys ao mesmo tempo no mesmo ambiente corromperiam o estado do CloudFormation.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  REGIAO_AWS: sa-east-1
+
+jobs:
+  verificar:
+    name: Verificar (sem acesso à AWS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Validar o formato da tag da release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::A tag da release deve ter o formato vX.Y.Z (ou vX.Y.Z-rc.1)."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # O commit exato do evento: mover a tag depois não troca o código do deploy.
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exigir que o commit da release já esteja na main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::O commit desta release não está na main. Só código já revisado e mesclado vai para produção."
+            exit 1
+          fi
+      - uses: ./.github/actions/preparar
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Testes unitários
+        run: npm test
+      - name: Testes de integração (DynamoDB Local)
+        run: npm run test:integracao -w backend
+
+  deploy-dev:
+    name: Deploy dev
+    needs: verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write # pedir o token OIDC; só este job (e o de prod) precisa
+    env:
+      STAGE: dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - name: Compilar infra e site (ainda sem credenciais)
+        run: |
+          npm run build -w infra
+          npm run build -w site
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.REGIAO_AWS }}
+          role-duration-seconds: 3600
+      - name: Implantar as stacks
+        working-directory: infra
+        # A stack `Cicd` (a própria role) fica de fora de propósito: quem altera a role
+        # não pode ser a role. `--require-approval never` porque não há terminal no CI;
+        # o freio é o Environment (aprovação manual em prod) e a main protegida.
+        run: >
+          npx cdk deploy --ci --require-approval never --context "stage=$STAGE"
+          "RecantoParaisoDados-$STAGE" "RecantoParaisoAuth-$STAGE" "RecantoParaisoFrontend-$STAGE"
+          "RecantoParaisoBackend-$STAGE" "RecantoParaisoCdn-$STAGE"
+      - name: Publicar o site
+        run: npm run publicar -w site
+
+  deploy-prod:
+    name: Deploy prod
+    needs: deploy-dev
+    # Pré-lançamentos (v1.2.0-rc.1) só vão até o dev.
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: prod # exige aprovação manual (configurada no GitHub)
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      STAGE: prod
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - name: Compilar infra e site (ainda sem credenciais)
+        run: |
+          npm run build -w infra
+          npm run build -w site
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.REGIAO_AWS }}
+          role-duration-seconds: 3600
+      - name: Implantar as stacks
+        working-directory: infra
+        run: >
+          npx cdk deploy --ci --require-approval never --context "stage=$STAGE"
+          "RecantoParaisoDados-$STAGE" "RecantoParaisoAuth-$STAGE" "RecantoParaisoFrontend-$STAGE"
+          "RecantoParaisoBackend-$STAGE" "RecantoParaisoCdn-$STAGE"
+      - name: Publicar o site
+        run: npm run publicar -w site

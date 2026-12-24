@@ -282,9 +282,53 @@ AWS Budgets (só prod)
 | Parâmetros `SecureString` do SSM | O CDK exporia o valor no template | `aws ssm put-parameter --type SecureString` |
 | Verificação de domínio no SES | Depende de registros DNS externos `[DEFINIR]` | Console + DNS |
 | Saída do sandbox do SES | Chamado de suporte | Console. **Bloqueador de produção** |
-| Role OIDC do GitHub Actions | Criada **uma vez por conta**, compartilhada entre stages | CDK em uma stack `bootstrap` separada, aplicada manualmente |
+| Provedor OIDC do GitHub (`token.actions.githubusercontent.com`) | A AWS permite **um por URL e por conta**, e ele já existe (usado por outro projeto). A stack `cicd` o **importa**, não o cria | Já existe; ver [CI/CD](#cicd) |
 
 Cada item acima está no [runbook](../04-operacao/02-runbook.md) com o comando exato.
+
+## CI/CD
+
+O deploy é disparado ao **publicar uma release** no GitHub ([ADR-013](../adr/ADR-013-deploy-por-release-com-oidc.md)).
+O repositório é **público**, então a fronteira de segurança é a role que o workflow assume.
+
+```
+CI (PR e push na main)   lint, typecheck, testes unitários e de integração. SEM credenciais AWS.
+release publicada        verificar -> deploy-dev (automático) -> deploy-prod (APROVAÇÃO MANUAL)
+```
+
+Pré-lançamentos (`v1.2.0-rc.1`) vão só até o `dev`. O `prod` só roda para release comum.
+
+**Stack `cicd`** (`infra/lib/stack-cicd.ts`, uma por stage, `RecantoParaisoDeploy-<stage>`):
+
+| Controle | Valor |
+|---|---|
+| Autenticação | OIDC, **sem chave AWS guardada** no GitHub; credenciais de 1 hora |
+| Quem assume | `sub` **exato** `repo:bmaraujo/faz-recanto-paraiso:environment:<stage>` + `aud=sts.amazonaws.com`. `StringEquals`, nunca curinga |
+| Isolamento | A role de `dev` não assume a de `prod` (Environments diferentes) |
+| Permissões | Assumir só `cdk-hnb659fds-deploy-role` e `file-publishing-role`; ler a versão do bootstrap (SSM); `DescribeStacks` das stacks `frontend` e `cdn`; `s3:ListBucket/PutObject/DeleteObject` no bucket do site; `cloudfront:CreateInvalidation` em **uma** distribuição |
+| Proteção da mídia | `Deny` de `PutObject`/`DeleteObject` em `midia/*` (fotos das casas), mesmo que o script erre |
+| Sem | `AdministratorAccess`, `Action: *`, IAM/DynamoDB/Lambda direto (tudo passa pelo CloudFormation) |
+
+**Quem implanta a `cicd`:** uma pessoa, à mão (`cdk deploy RecantoParaisoCicd-<stage>`). O workflow
+**não** a implanta: quem altera a role não pode ser a própria role.
+
+**Limite honesto.** Quem consegue rodar código no workflow consegue, via `cdk deploy`, usar a role de
+execução do CloudFormation do bootstrap, que é administradora. As permissões acima limitam o que a role
+faz *diretamente*, mas a defesa real é **quem consegue disparar o workflow**: Environment `prod` com
+aprovação, `main` protegida, 2FA na conta do GitHub e permissão de escrita só para quem deve.
+
+**Defesas do workflow** (`.github/workflows/deploy.yml`):
+- gatilho só em `release`; **nunca** `pull_request_target`;
+- `permissions: {}` por padrão; `id-token: write` só nos jobs de deploy;
+- valores da release (tag, nome, corpo) nunca entram direto em `run:` (passam por `env:` e a tag é validada);
+- o commit da release precisa estar na `main`; o checkout usa o SHA do evento (mover a tag depois não troca o código);
+- credenciais AWS pedidas **depois** de `npm ci` e do build (scripts de instalação de pacotes não as veem);
+- actions fixadas por SHA do commit; `concurrency` impede dois deploys simultâneos.
+
+**Configuração no GitHub (feita por uma pessoa, não está no código):**
+1. Environments `dev` (sem regra) e `prod` (revisor obrigatório; restringir a tags `v*`).
+2. Variável `AWS_ROLE_ARN` em cada Environment, com o ARN da saída `ArnDaRoleDeDeploy` da stack `cicd` do stage.
+3. Proteção da `main` (PR obrigatório, checks do CI) e aprovação de workflows para quem não é colaborador.
 
 ## Testes de infraestrutura
 

@@ -1,0 +1,22 @@
+name: Preparar o repositório
+description: Instala o Node e as dependências (npm ci) e compila o backend (as Lambdas e os testes de infra dependem dele).
+
+inputs:
+  cache:
+    description: 'Cache do npm ("npm" para ligar). Fica desligado no deploy.'
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+        cache: ${{ inputs.cache }}
+    - name: Instalar dependências (exatamente as do package-lock.json)
+      shell: bash
+      run: npm ci
+    - name: Compilar o backend
+      shell: bash
+      run: npm run build -w backend
