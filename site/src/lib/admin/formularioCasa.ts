@@ -250,6 +250,10 @@ export const ABAS = [
   { id: "comodidades", rotulo: "Comodidades" },
   { id: "regras", rotulo: "Regras" },
   { id: "localizacao", rotulo: "Localização" },
+  // Só existe para uma casa já criada (as fotos precisam do `casaId`); nenhum campo de formulário vive nela.
+  { id: "fotos", rotulo: "Fotos" },
+  // Idem: os preços têm versão e botão de salvar próprios.
+  { id: "precos", rotulo: "Preços" },
 ] as const;
 
 export type IdDaAba = (typeof ABAS)[number]["id"];

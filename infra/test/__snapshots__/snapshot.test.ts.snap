@@ -859,6 +859,23 @@ exports[`stage dev > stack frontend 1`] = `
             },
           ],
         },
+        "CorsConfiguration": {
+          "CorsRules": [
+            {
+              "AllowedHeaders": [
+                "*",
+              ],
+              "AllowedMethods": [
+                "POST",
+              ],
+              "AllowedOrigins": [
+                "https://d250ftuju4nsqt.cloudfront.net",
+                "http://localhost:4321",
+              ],
+              "MaxAge": 3000,
+            },
+          ],
+        },
         "LifecycleConfiguration": {
           "Rules": [
             {
@@ -1980,6 +1997,22 @@ exports[`stage prod > stack frontend 1`] = `
               "ServerSideEncryptionByDefault": {
                 "SSEAlgorithm": "AES256",
               },
+            },
+          ],
+        },
+        "CorsConfiguration": {
+          "CorsRules": [
+            {
+              "AllowedHeaders": [
+                "*",
+              ],
+              "AllowedMethods": [
+                "POST",
+              ],
+              "AllowedOrigins": [
+                "https://dominio-nao-definido.exemplo.invalido",
+              ],
+              "MaxAge": 3000,
             },
           ],
         },

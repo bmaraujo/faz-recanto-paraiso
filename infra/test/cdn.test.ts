@@ -105,3 +105,27 @@ describe("política do bucket para o CloudFront", () => {
     }
   });
 });
+
+describe("CORS do bucket (upload de fotos direto ao S3, UC-A03)", () => {
+  function regras(stage: "dev" | "prod") {
+    const bucket = Object.values(Template.fromStack(sintetizar(stage).frontend).findResources("AWS::S3::Bucket"))[0];
+    return (bucket?.Properties.CorsConfiguration?.CorsRules ?? []) as {
+      AllowedMethods: string[];
+      AllowedOrigins: string[];
+    }[];
+  }
+
+  it("só POST, e só das origens do próprio site (nunca '*')", () => {
+    for (const stage of ["dev", "prod"] as const) {
+      const lista = regras(stage);
+      expect(lista).toHaveLength(1);
+      expect(lista[0]?.AllowedMethods).toEqual(["POST"]);
+      expect(lista[0]?.AllowedOrigins).not.toContain("*");
+    }
+  });
+
+  it("dev aceita o CloudFront e o servidor local; prod nunca aceita localhost", () => {
+    expect(regras("dev")[0]?.AllowedOrigins).toEqual(["https://d250ftuju4nsqt.cloudfront.net", "http://localhost:4321"]);
+    expect(JSON.stringify(regras("prod"))).not.toContain("localhost");
+  });
+});

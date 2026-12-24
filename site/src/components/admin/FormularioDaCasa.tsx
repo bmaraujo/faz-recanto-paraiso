@@ -30,6 +30,8 @@ import {
 } from "../../lib/admin/rascunhoLocal";
 import { formatarAtualizacao, rotuloDoStatus } from "../../lib/admin/rotulos";
 
+import { AbaDeFotos } from "./AbaDeFotos";
+import { AbaDePrecos } from "./AbaDePrecos";
 import { AcaoDeStatus } from "./AcaoDeStatus";
 import { CampoDeAreaDeTexto, CampoDeTexto, CampoSimNao, idDoCampo } from "./CamposDoFormulario";
 import { useAdmin } from "./contexto";
@@ -39,6 +41,9 @@ import { LinkAdmin } from "./LinkAdmin";
 
 /** Quanto esperar depois da última tecla para gravar o rascunho: não escreve a cada letra. */
 const ATRASO_DO_RASCUNHO_MS = 500;
+
+/** Abas que gravam por conta própria, fora do `<form>` da casa. */
+const ABAS_DE_CASA_SALVA: ReadonlySet<IdDaAba> = new Set<IdDaAba>(["fotos", "precos"]);
 
 const MARCADOR_DE_CASA_CRIADA = "?criada=1";
 
@@ -180,6 +185,26 @@ export function FormularioDaCasa({ casaInicial, recemCriada }: { casaInicial?: C
     definirFalha(erro);
   }
 
+  /** Fotos gravam por conta própria e mudam a versão da casa; o formulário não é tocado (não perde o que foi digitado). */
+  function atualizarDadosDaGaleria(lida: Casa): void {
+    definirCasa((atual) =>
+      atual === undefined
+        ? atual
+        : {
+            ...atual,
+            fotos: lida.fotos,
+            versao: lida.versao,
+            publicacaoPendente: lida.publicacaoPendente,
+            atualizadoEm: lida.atualizadoEm,
+          },
+    );
+  }
+
+  /** Salvar preços marca a casa como "a publicar" (RN13) sem mudar a versão dela. */
+  function marcarPublicacaoPendente(): void {
+    definirCasa((atual) => (atual === undefined ? atual : { ...atual, publicacaoPendente: true }));
+  }
+
   function restaurarRascunho(): void {
     if (rascunhoPendente === undefined) return;
     // O endereço exato nunca é guardado no rascunho: o que está salvo continua valendo.
@@ -198,6 +223,11 @@ export function FormularioDaCasa({ casaInicial, recemCriada }: { casaInicial?: C
     window.location.reload();
   }
 
+  // Fotos e preços precisam do `casaId`: a casa nova só ganha essas abas depois de criada.
+  const abasVisiveis = ABAS.filter((item) => !ABAS_DE_CASA_SALVA.has(item.id) || casa !== undefined);
+  // A aba de preços só consulta o servidor na primeira vez que o admin a abre.
+  const abriuPrecos = useRef(false);
+  if (aba === "precos") abriuPrecos.current = true;
   const abasComProblema = useMemo(() => new Set(abasComErro(erros)), [erros]);
   const quantidadeDeErros = Object.keys(erros).length;
   const conflito = codigoDoErro(falha) === "CONFLITO_VERSAO";
@@ -246,7 +276,7 @@ export function FormularioDaCasa({ casaInicial, recemCriada }: { casaInicial?: C
             }
           />
           <p class="campo__ajuda">
-            Para ativar, a casa também precisa de fotos e preços válidos, que ainda serão cadastrados por esta tela.
+            Para ativar, a casa também precisa de fotos e preços válidos (abas Fotos e Preços).
           </p>
         </div>
       )}
@@ -271,51 +301,52 @@ export function FormularioDaCasa({ casaInicial, recemCriada }: { casaInicial?: C
         </div>
       )}
 
+      <div class="abas" role="tablist" aria-label="Seções do cadastro da casa">
+        {abasVisiveis.map((item, indice) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`aba-${item.id}`}
+            class="aba"
+            aria-selected={aba === item.id}
+            aria-controls={`painel-${item.id}`}
+            tabIndex={aba === item.id ? 0 : -1}
+            onClick={() => definirAba(item.id)}
+            onKeyDown={(evento) => {
+              // Setas movem entre abas (padrão de abas acessíveis).
+              const passo = evento.key === "ArrowRight" ? 1 : evento.key === "ArrowLeft" ? -1 : 0;
+              if (passo === 0) return;
+              evento.preventDefault();
+              const proxima = abasVisiveis[(indice + passo + abasVisiveis.length) % abasVisiveis.length];
+              if (proxima === undefined) return;
+              definirAba(proxima.id);
+              document.getElementById(`aba-${proxima.id}`)?.focus();
+            }}
+          >
+            {item.rotulo}
+            {abasComProblema.has(item.id) && (
+              <>
+                <span class="aba__alerta" aria-hidden="true">
+                  {" "}
+                  ●
+                </span>
+                <span class="visualmente-oculto"> (tem campos com erro)</span>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
+
       <form
         class="formulario-casa"
+        hidden={ABAS_DE_CASA_SALVA.has(aba)}
         noValidate
         onSubmit={(evento) => {
           evento.preventDefault();
           void salvar();
         }}
       >
-        <div class="abas" role="tablist" aria-label="Seções do cadastro da casa">
-          {ABAS.map((item, indice) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              id={`aba-${item.id}`}
-              class="aba"
-              aria-selected={aba === item.id}
-              aria-controls={`painel-${item.id}`}
-              tabIndex={aba === item.id ? 0 : -1}
-              onClick={() => definirAba(item.id)}
-              onKeyDown={(evento) => {
-                // Setas movem entre abas (padrão de abas acessíveis).
-                const passo = evento.key === "ArrowRight" ? 1 : evento.key === "ArrowLeft" ? -1 : 0;
-                if (passo === 0) return;
-                evento.preventDefault();
-                const proxima = ABAS[(indice + passo + ABAS.length) % ABAS.length];
-                if (proxima === undefined) return;
-                definirAba(proxima.id);
-                document.getElementById(`aba-${proxima.id}`)?.focus();
-              }}
-            >
-              {item.rotulo}
-              {abasComProblema.has(item.id) && (
-                <>
-                  <span class="aba__alerta" aria-hidden="true">
-                    {" "}
-                    ●
-                  </span>
-                  <span class="visualmente-oculto"> (tem campos com erro)</span>
-                </>
-              )}
-            </button>
-          ))}
-        </div>
-
         {/* Todos os painéis ficam montados: trocar de aba não perde nada digitado nem o foco do erro. */}
         <div role="tabpanel" id="painel-identificacao" aria-labelledby="aba-identificacao" hidden={aba !== "identificacao"}>
           <CampoDeTexto chave="nome" rotulo="Nome da casa" obrigatorio valor={form.nome} aoMudar={mudarNome} erro={erros["nome"]} ajuda="De 3 a 80 caracteres." />
@@ -417,6 +448,18 @@ export function FormularioDaCasa({ casaInicial, recemCriada }: { casaInicial?: C
           {alterado && <span class="campo__ajuda">Há alterações não salvas.</span>}
         </div>
       </form>
+
+      {casa !== undefined && (
+        <div role="tabpanel" id="painel-fotos" aria-labelledby="aba-fotos" hidden={aba !== "fotos"}>
+          <AbaDeFotos casa={casa} aoAtualizarCasa={atualizarDadosDaGaleria} />
+        </div>
+      )}
+
+      {casa !== undefined && abriuPrecos.current && (
+        <div role="tabpanel" id="painel-precos" aria-labelledby="aba-precos" hidden={aba !== "precos"}>
+          <AbaDePrecos casa={casa} aoSalvar={marcarPublicacaoPendente} />
+        </div>
+      )}
     </section>
   );
 }

@@ -221,3 +221,89 @@ describe("casa (UC-A02)", () => {
     expect(codigoDoErro(new Error("x"))).toBeUndefined();
   });
 });
+
+describe("fotos (UC-A03)", () => {
+  const ID = "01HQAAAAAAAAAAAAAAAAAAAAAA";
+  const ultima = (buscar: ReturnType<typeof montar>["buscar"]) => {
+    const [url, init] = buscar.mock.calls.at(-1) ?? [];
+    return { url, metodo: init?.method, corpo: init?.body === undefined ? undefined : JSON.parse(String(init.body)) };
+  };
+
+  it("solicitarUploadDeFoto: POST em /fotos/upload com o pedido", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { chave: "k", url: "u", campos: {}, expiraEm: "" }));
+    await cliente.solicitarUploadDeFoto(ID, { contentType: "image/webp", nomeOriginal: "a.jpg", bytes: 10 });
+    expect(ultima(buscar)).toEqual({ url: `/api/admin/casas/${ID}/fotos/upload`, metodo: "POST", corpo: { contentType: "image/webp", nomeOriginal: "a.jpg", bytes: 10 } });
+  });
+
+  it("registrarFoto: POST em /fotos", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(201, { fotoId: "F" }));
+    await cliente.registrarFoto(ID, { chave: "k", textoAlternativo: "t" });
+    expect(ultima(buscar)).toEqual({ url: `/api/admin/casas/${ID}/fotos`, metodo: "POST", corpo: { chave: "k", textoAlternativo: "t" } });
+  });
+
+  it("editarFoto, reordenarFotos e excluirFoto devolvem a lista de fotos", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockImplementation(async () => resposta(200, { fotos: [{ fotoId: "F" }] }));
+    expect(await cliente.editarFoto(ID, "F1", { principal: true })).toEqual([{ fotoId: "F" }]);
+    expect(ultima(buscar)).toEqual({ url: `/api/admin/casas/${ID}/fotos/F1`, metodo: "PUT", corpo: { principal: true } });
+    await cliente.reordenarFotos(ID, ["B", "A"]);
+    expect(ultima(buscar)).toEqual({ url: `/api/admin/casas/${ID}/fotos/ordem`, metodo: "PUT", corpo: { ordem: ["B", "A"] } });
+    await cliente.excluirFoto(ID, "F1");
+    expect(ultima(buscar)).toMatchObject({ url: `/api/admin/casas/${ID}/fotos/F1`, metodo: "DELETE" });
+  });
+
+  it("o id da foto vai codificado (nunca abre outra rota)", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockImplementation(async () => resposta(200, { fotos: [] }));
+    await cliente.excluirFoto(ID, "../ordem?x=1");
+    expect(ultima(buscar).url).toBe(`/api/admin/casas/${ID}/fotos/..%2Fordem%3Fx%3D1`);
+    await cliente.editarFoto(ID, "a/b", { legenda: "x" });
+    expect(ultima(buscar).url).toBe(`/api/admin/casas/${ID}/fotos/a%2Fb`);
+  });
+
+  it("resposta sem a lista de fotos vira erro de servidor", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { outra: 1 }));
+    expect((await falha(cliente.excluirFoto(ID, "F1"))).tipo).toBe("SERVIDOR");
+  });
+});
+
+describe("preços (UC-A04)", () => {
+  const ID = "01HQAAAAAAAAAAAAAAAAAAAAAA";
+  const CONFIG = {
+    diariaBaseCentavos: 50_000, diariaFimDeSemanaCentavos: 65_000, diasFimDeSemana: ["SEX", "SAB"] as ("SEX" | "SAB")[],
+    temporadas: [], feriados: [], minNoitesPadrao: 2, maxNoites: 30, taxaLimpezaCentavos: 0,
+    hospedesInclusos: 6, capacidadeMaxima: 8, valorHospedeExtraPorNoiteCentavos: 0,
+  };
+  const ultima = (buscar: ReturnType<typeof montar>["buscar"]) => {
+    const [url, init] = buscar.mock.calls.at(-1) ?? [];
+    return { url, metodo: init?.method, corpo: init?.body === undefined ? undefined : JSON.parse(String(init.body)) };
+  };
+
+  it("obterPrecos: GET em /precos", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { ...CONFIG, versao: 7, valido: true, avisos: [] }));
+    expect((await cliente.obterPrecos(ID)).versao).toBe(7);
+    expect(ultima(buscar)).toMatchObject({ url: `/api/admin/casas/${ID}/precos`, metodo: "GET" });
+  });
+
+  it("salvarPrecos: PUT com a configuração e a versão lida", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { precos: { ...CONFIG, versao: 8 }, avisos: [], reservasFuturasAfetadas: 0, publicacaoPendente: true }));
+    await cliente.salvarPrecos(ID, CONFIG, 7);
+    expect(ultima(buscar)).toEqual({ url: `/api/admin/casas/${ID}/precos`, metodo: "PUT", corpo: { ...CONFIG, versao: 7 } });
+  });
+
+  it("simularPrecos: POST em /precos/validar com a configuração e a estadia", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { valido: true, erros: [], avisos: [], cotacao: null, erroCotacao: null }));
+    await cliente.simularPrecos(ID, CONFIG, { checkin: "2026-11-20", checkout: "2026-11-23", hospedes: 7 });
+    expect(ultima(buscar)).toEqual({
+      url: `/api/admin/casas/${ID}/precos/validar`,
+      metodo: "POST",
+      corpo: { ...CONFIG, simulacao: { checkin: "2026-11-20", checkout: "2026-11-23", hospedes: 7 } },
+    });
+  });
+});

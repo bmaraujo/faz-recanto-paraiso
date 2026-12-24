@@ -141,6 +141,45 @@ SPA em Preact, carregada por um `index.html` em `/admin/`, com roteamento client
 - **Versões:** o `PUT` envia a `versao` lida; trocar o status pela mesma tela atualiza essa versão.
 - **Slug:** sugerido pelo nome até o admin escrever o seu; travado quando a casa deixa de ser rascunho (RN4).
 
+### Fotos da casa (UC-A03)
+
+- **Aba fora do `<form>`:** as fotos são gravadas na hora, uma a uma; Enter numa legenda não pode salvar a casa.
+- **Preparo no navegador** (`lib/admin/imagem.ts`): valida tipo/tamanho, aplica a rotação do EXIF, reduz
+  para 1600 px e converte para WebP (JPEG se o navegador não souber). A imagem é **sempre redesenhada**,
+  o que descarta o EXIF e o GPS; por isso o doc do UC não é seguido em "WebP pequeno pula o preparo".
+- **Envio** (`lib/admin/gerenciadorDeUploads.ts`): concorrência 2, estado e "tentar novamente" **por foto**
+  (uma falha não derruba as outras); presigned vencido pede outro sozinho, uma vez; progresso real por `XMLHttpRequest`.
+- **Descrição antes de entrar na galeria:** o servidor exige o texto alternativo no registro (RN5), então a
+  foto enviada espera o admin descrevê-la. O arquivo já está no S3; só falta o registro.
+- **Gravações em fila** (`FilaSerial`): registro, edição, ordem e exclusão disputam a versão da casa; vão uma
+  por vez, e a casa é relida depois de cada uma para a tela saber a versão nova.
+- **Ordem:** botões "Mover para antes/depois" (operáveis por teclado e por toque). Arrastar não foi feito:
+  o arrastar nativo do HTML não funciona em celular, que é onde o admin usa isto.
+
+### Preços da casa (UC-A04)
+
+- **Aba fora do `<form>` da casa**, com "Salvar preços" próprio e **versão própria** (a dos preços; salvar não
+  muda a versão da casa, só marca `publicacaoPendente`). Só consulta o servidor na primeira vez que a aba abre.
+- **Reais na tela, centavos na API** (`lib/admin/formularioPrecos.ts`): "1.250,50" → 125050 por aritmética de
+  inteiros, sem `float`. "1.500" é mil e quinhentos (ponto é milhar); texto ilegível é recusado, nunca adivinhado.
+  Todo campo de dinheiro tem o prefixo `R$` fixo.
+- **Validação = a do domínio.** `validarConfigPrecos` (a mesma do servidor) decide erro e aviso; o arquivo só
+  traduz o campo do domínio (`feriados.<id>.diariaCentavos`) para o campo da tela. Erros só aparecem depois da
+  primeira tentativa de salvar; avisos (sobreposição, diária mais de 10× a base, período passado) aparecem sempre
+  e não bloqueiam.
+- **Guarda só da tela:** dias de fim de semana marcados com a diária de fim de semana zerada é recusado. O domínio
+  aceita zero, e isso cobraria as noites de fim de semana de graça.
+- **Simulador** chama `POST .../precos/validar` com a configuração **da tela** (não salva): o servidor aplica a
+  antecedência mínima e a janela reais. Espera 400 ms de pausa na digitação, e resposta antiga nunca sobrescreve a nova.
+- **Reajuste em %**: pré-visualização antes/depois de cada diária (base, fim de semana, temporadas, feriados;
+  taxas e hóspede extra ficam), `Math.round` em inteiros, faixa de -90% a +200%. Só altera a tela; salvar é outro clique.
+- **IDs de período** são gerados ao adicionar (`p-<8 hex>`) e nunca mudam. O doc sugere "slug do nome + ano", mas o
+  nome é editável, e um id que muda perde o rastro no histórico.
+- **Ids dos campos** de nível superior levam o prefixo `precos.`: `capacidadeMaxima` e `hospedesInclusos` também existem
+  na aba "A casa", e id repetido liga rótulo e foco ao campo errado.
+- **Ainda não feito** (a API não tem rota): histórico das 5 versões com restauração (RN14, caso 20). Também não
+  feito: "Copiar de outra casa" (A4) e rascunho local dos preços (a aba avisa ao fechar com alterações não salvas).
+
 ### Tratamento de erro padronizado
 
 ```

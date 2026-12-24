@@ -58,24 +58,40 @@ export function CampoDeTexto(
     aoMudar: (valor: string) => void;
     /** Teclado do celular: números não precisam do teclado de letras. */
     modo?: "text" | "numeric" | "decimal" | "url";
+    /** `date` abre o seletor de data do aparelho e entrega `AAAA-MM-DD`. */
+    tipo?: "text" | "date";
+    /** Texto fixo antes do campo (ex.: `R$`): o admin vê a unidade e nunca digita centavos sem querer. */
+    prefixo?: string;
   },
 ) {
-  const { chave, valor, aoMudar, erro, ajuda, obrigatorio, desabilitado, modo } = props;
+  const { chave, valor, aoMudar, erro, ajuda, obrigatorio, desabilitado, modo, tipo = "text", prefixo } = props;
+  const controle = (
+    <input
+      id={idDoCampo(chave)}
+      class="campo__controle"
+      type={tipo}
+      inputMode={tipo === "text" ? modo : undefined}
+      value={valor}
+      disabled={desabilitado}
+      aria-required={obrigatorio === true ? "true" : undefined}
+      aria-invalid={erro === undefined ? undefined : "true"}
+      aria-describedby={descritoPor(chave, ajuda, erro)}
+      autocomplete="off"
+      onInput={(evento) => aoMudar(evento.currentTarget.value)}
+    />
+  );
   return (
     <Moldura {...props}>
-      <input
-        id={idDoCampo(chave)}
-        class="campo__controle"
-        type="text"
-        inputMode={modo}
-        value={valor}
-        disabled={desabilitado}
-        aria-required={obrigatorio === true ? "true" : undefined}
-        aria-invalid={erro === undefined ? undefined : "true"}
-        aria-describedby={descritoPor(chave, ajuda, erro)}
-        autocomplete="off"
-        onInput={(evento) => aoMudar(evento.currentTarget.value)}
-      />
+      {prefixo === undefined ? (
+        controle
+      ) : (
+        <div class="campo__com-prefixo">
+          <span class="campo__prefixo" aria-hidden="true">
+            {prefixo}
+          </span>
+          {controle}
+        </div>
+      )}
     </Moldura>
   );
 }

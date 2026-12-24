@@ -8,11 +8,14 @@
  *   403 → sem permissão     409 → conflito (a tela explica o que mudou)
  *   400/422 → campos com erro     429 → aguardar     rede/timeout → tentar novamente
  */
-import type { Casa, ResumoAdminDaCasa, StatusCasa } from "@recanto/shared";
+import type { Casa, Foto, ResumoAdminDaCasa, StatusCasa } from "@recanto/shared";
 import type { CasaEntrada } from "@recanto/shared/casa-schema";
+
+import type { ConfigPrecos, Cotacao } from "@recanto/shared/precos";
 
 import type { CorpoDeErro } from "../api";
 
+import type { PresignedPost } from "./envioS3";
 import type { ResultadoToken } from "./sessao";
 
 /** Nada de spinner infinito (doc 11): passou disso, o admin vê o erro e tenta de novo. */
@@ -111,6 +114,41 @@ export interface FonteDeToken {
 
 const caminhoDaCasa = (casaId: string): string => `/api/admin/casas/${encodeURIComponent(casaId)}`;
 
+/** Um problema de preços como o servidor devolve: `campo` é o do domínio (`feriados.<id>.diariaCentavos`). */
+export interface ProblemaDePrecos {
+  codigo: string;
+  mensagem: string;
+  campos: string[];
+}
+
+/** `GET /precos`: a configuração salva e o que o servidor calcula na hora (nunca guardado). */
+export interface PrecosDaCasa extends ConfigPrecos {
+  versao: number;
+  valido: boolean;
+  avisos: ProblemaDePrecos[];
+  atualizadoEm?: string;
+}
+
+export interface SalvamentoDePrecos {
+  precos: ConfigPrecos & { versao: number };
+  avisos: ProblemaDePrecos[];
+  reservasFuturasAfetadas: number;
+  publicacaoPendente: boolean;
+}
+
+export interface SimulacaoDeEstadia {
+  checkin: string;
+  checkout: string;
+  hospedes: number;
+}
+
+export interface ResultadoDaSimulacao {
+  valido: boolean;
+  cotacao: Cotacao | null;
+  /** A estadia simulada não vale (antecedência, capacidade...), mesmo com a configuração válida. */
+  erroCotacao: { erro: string; mensagem: string } | null;
+}
+
 type Metodo = "GET" | "POST" | "PUT" | "DELETE";
 
 export class ClienteAdmin {
@@ -146,6 +184,62 @@ export class ClienteAdmin {
 
   async excluirCasa(casaId: string): Promise<void> {
     await this.chamar<unknown>("DELETE", caminhoDaCasa(casaId));
+  }
+
+  // ---- Fotos (UC-A03) ----
+
+  async solicitarUploadDeFoto(
+    casaId: string,
+    pedido: { contentType: string; nomeOriginal: string; bytes: number },
+  ): Promise<PresignedPost> {
+    return this.chamar<PresignedPost>("POST", `${caminhoDaCasa(casaId)}/fotos/upload`, pedido);
+  }
+
+  /** O servidor confere o arquivo no S3 (tipo, magic number, dimensões) antes de gravar. */
+  async registrarFoto(
+    casaId: string,
+    foto: { chave: string; textoAlternativo: string; legenda?: string; principal?: boolean },
+  ): Promise<Foto> {
+    return this.chamar<Foto>("POST", `${caminhoDaCasa(casaId)}/fotos`, foto);
+  }
+
+  async editarFoto(
+    casaId: string,
+    fotoId: string,
+    alteracao: { textoAlternativo?: string; legenda?: string; principal?: boolean },
+  ): Promise<Foto[]> {
+    return this.fotosDaResposta(await this.chamar<{ fotos?: unknown }>("PUT", `${caminhoDaCasa(casaId)}/fotos/${encodeURIComponent(fotoId)}`, alteracao));
+  }
+
+  /** A lista COMPLETA dos `fotoId` na ordem desejada. */
+  async reordenarFotos(casaId: string, ordem: string[]): Promise<Foto[]> {
+    return this.fotosDaResposta(await this.chamar<{ fotos?: unknown }>("PUT", `${caminhoDaCasa(casaId)}/fotos/ordem`, { ordem }));
+  }
+
+  async excluirFoto(casaId: string, fotoId: string): Promise<Foto[]> {
+    return this.fotosDaResposta(await this.chamar<{ fotos?: unknown }>("DELETE", `${caminhoDaCasa(casaId)}/fotos/${encodeURIComponent(fotoId)}`));
+  }
+
+  // ---- Preços (UC-A04) ----
+
+  /** Casa recém-criada devolve a configuração zerada com `versao` 0. */
+  async obterPrecos(casaId: string): Promise<PrecosDaCasa> {
+    return this.chamar<PrecosDaCasa>("GET", `${caminhoDaCasa(casaId)}/precos`);
+  }
+
+  /** `versao` é a lida: se outra aba salvou antes, o servidor recusa com `CONFLITO_VERSAO`. */
+  async salvarPrecos(casaId: string, config: ConfigPrecos, versao: number): Promise<SalvamentoDePrecos> {
+    return this.chamar<SalvamentoDePrecos>("PUT", `${caminhoDaCasa(casaId)}/precos`, { ...config, versao });
+  }
+
+  /** Simula uma estadia com a configuração ainda NÃO salva; o servidor usa a antecedência e a janela reais. */
+  async simularPrecos(casaId: string, config: ConfigPrecos, simulacao: SimulacaoDeEstadia): Promise<ResultadoDaSimulacao> {
+    return this.chamar<ResultadoDaSimulacao>("POST", `${caminhoDaCasa(casaId)}/precos/validar`, { ...config, simulacao });
+  }
+
+  private fotosDaResposta(dados: { fotos?: unknown }): Foto[] {
+    if (!Array.isArray(dados.fotos)) throw new ErroAdmin("SERVIDOR");
+    return dados.fotos as Foto[];
   }
 
   async chamar<T>(metodo: Metodo, caminho: string, corpo?: unknown): Promise<T> {

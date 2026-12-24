@@ -404,3 +404,177 @@ textarea.campo__controle {
   cursor: not-allowed;
   filter: none;
 }
+
+/* ---- Fotos ---- */
+.fotos__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  margin-block: var(--espaco-3);
+}
+.fotos__grade {
+  display: grid;
+  gap: var(--espaco-3);
+  padding: 0;
+  margin: var(--espaco-3) 0;
+  list-style: none;
+}
+@media (min-width: 48rem) {
+  .fotos__grade {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 64rem) {
+  .fotos__grade {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.foto-cartao {
+  display: grid;
+  align-content: start;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  min-width: 0;
+}
+.foto-cartao--sem-texto {
+  border-color: var(--cor-erro);
+  border-width: 2px;
+}
+.foto-cartao--falhou {
+  border-color: var(--cor-erro);
+  border-width: 2px;
+}
+.foto-cartao--chegando {
+  border-style: dashed;
+}
+.foto-cartao__imagem {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: calc(var(--raio) / 2);
+  background: var(--cor-destaque-suave);
+}
+.foto-cartao__imagem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.foto-cartao__imagem .admin-casa__sem-foto {
+  height: 100%;
+}
+.foto-cartao__principal {
+  position: absolute;
+  top: var(--espaco-2);
+  left: var(--espaco-2);
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--cor-primaria-escura);
+  color: var(--cor-sobre-escuro);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.foto-cartao__nome {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+.foto-cartao__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+.foto-cartao progress {
+  width: 100%;
+}
+.foto-cartao .campo {
+  margin-bottom: 0;
+}
+.foto-cartao__descricao {
+  display: grid;
+  gap: var(--espaco-2);
+}
+
+/* ---- Preços (UC-A04) ---- */
+.campo__com-prefixo {
+  display: flex;
+  align-items: stretch;
+}
+.campo__com-prefixo .campo__controle {
+  flex: 1;
+  min-width: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.campo__prefixo {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--espaco-2);
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+  background: var(--cor-fundo);
+  border: 1px solid var(--cor-borda);
+  border-right: 0;
+  border-radius: var(--raio) 0 0 var(--raio);
+}
+.dias-da-semana {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dias-da-semana legend {
+  font-weight: 600;
+  margin-bottom: var(--espaco-1);
+}
+.lista-editavel__linha--periodo {
+  display: grid;
+  gap: 0 var(--espaco-3);
+  align-items: end;
+  margin-bottom: var(--espaco-3);
+  padding-bottom: var(--espaco-3);
+  border-bottom: 1px solid var(--cor-borda);
+}
+@media (min-width: 48rem) {
+  .lista-editavel__linha--periodo {
+    grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto;
+  }
+  .campos-em-linha--tres {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.mensagem--aviso {
+  background: #fff8e1;
+  border-color: #f0c36d;
+  color: #5c4300;
+}
+.simulador-admin,
+.reajuste {
+  margin: 0 0 var(--espaco-3);
+  padding: var(--espaco-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+.simulador-admin__tabela {
+  width: 100%;
+  border-collapse: collapse;
+}
+.simulador-admin__tabela th,
+.simulador-admin__tabela td {
+  padding: var(--espaco-1) 0;
+  text-align: left;
+  border-bottom: 1px solid var(--cor-borda);
+}
+.simulador-admin__tabela td,
+.simulador-admin__tabela th:last-child {
+  text-align: right;
+}
+.simulador-admin__tabela tfoot th,
+.simulador-admin__tabela tfoot td {
+  font-weight: 700;
+}

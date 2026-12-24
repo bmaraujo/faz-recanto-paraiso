@@ -26,6 +26,8 @@ function reescritaDoDetalhe(): PluginDoAstro {
 
 // Para ver dados reais em desenvolvimento: PUBLIC_API_PROXY=https://<function-url> npm run dev -w site
 const alvoDaApi = process.env.PUBLIC_API_PROXY;
+// As fotos vêm de `/midia/*` (CloudFront). Sem isto, as miniaturas do backoffice local não carregam.
+const alvoDaMidia = process.env.PUBLIC_MIDIA_PROXY;
 
 export default defineConfig({
   integrations: [preact()],
@@ -34,7 +36,10 @@ export default defineConfig({
   vite: {
     plugins: [reescritaDoDetalhe()],
     server: {
-      proxy: alvoDaApi === undefined ? {} : { "/api": { target: alvoDaApi, changeOrigin: true } },
+      proxy: {
+        ...(alvoDaApi === undefined ? {} : { "/api": { target: alvoDaApi, changeOrigin: true } }),
+        ...(alvoDaMidia === undefined ? {} : { "/midia": { target: alvoDaMidia, changeOrigin: true } }),
+      },
     },
   },
 });
