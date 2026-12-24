@@ -21,6 +21,7 @@ import * as cdk from "aws-cdk-lib";
 import { REGIAO_FIXA, carregarConfig, sufixoStage } from "../config/index.js";
 import { StackAuth } from "../lib/stack-auth.js";
 import { StackBackend } from "../lib/stack-backend.js";
+import { StackCicd } from "../lib/stack-cicd.js";
 import { StackCdn } from "../lib/stack-cdn.js";
 import { StackDados } from "../lib/stack-dados.js";
 import { StackFrontend } from "../lib/stack-frontend.js";
@@ -54,10 +55,19 @@ const backend = new StackBackend(app, sufixoStage("RecantoParaisoBackend", confi
   userPoolClient: auth.userPoolClient,
   bucket: frontend.bucket,
 });
-new StackCdn(app, sufixoStage("RecantoParaisoCdn", config.stage), {
+const cdn = new StackCdn(app, sufixoStage("RecantoParaisoCdn", config.stage), {
   config,
   env,
   bucket: frontend.bucket,
   apiPublicaUrl: backend.apiPublicaUrl,
   apiAdminUrl: backend.apiAdminUrl,
+});
+
+// Role do GitHub Actions (OIDC). Implantada À MÃO, fora do workflow de deploy: quem
+// altera a role não pode ser a própria role (ver lib/stack-cicd.ts).
+new StackCicd(app, sufixoStage("RecantoParaisoCicd", config.stage), {
+  config,
+  env,
+  bucket: frontend.bucket,
+  distribuicao: cdn.distribuicao,
 });

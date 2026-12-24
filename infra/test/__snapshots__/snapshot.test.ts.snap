@@ -140,6 +140,14 @@ exports[`stage dev > stack auth 1`] = `
 exports[`stage dev > stack cdn 1`] = `
 {
   "Outputs": {
+    "ExportsOutputRefDistribuicao056F2606E78B6077": {
+      "Export": {
+        "Name": "TesteCdndev:ExportsOutputRefDistribuicao056F2606E78B6077",
+      },
+      "Value": {
+        "Ref": "Distribuicao056F2606",
+      },
+    },
     "IdDaDistribuicao": {
       "Value": {
         "Ref": "Distribuicao056F2606",
@@ -449,6 +457,222 @@ function handler(event) {
         "Name": "sa-east-1TesteCdndevReescritaDeRota3D45F057",
       },
       "Type": "AWS::CloudFront::Function",
+    },
+  },
+}
+`;
+
+exports[`stage dev > stack cicd 1`] = `
+{
+  "Outputs": {
+    "ArnDaRoleDeDeploy": {
+      "Value": {
+        "Fn::GetAtt": [
+          "RoleDeDeploy97525A07",
+          "Arn",
+        ],
+      },
+    },
+  },
+  "Parameters": {},
+  "Resources": {
+    "RoleDeDeploy97525A07": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:sub": "repo:bmaraujo/faz-recanto-paraiso:environment:dev",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::123456789012:oidc-provider/token.actions.githubusercontent.com",
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Deploy do stage dev pelo GitHub Actions (OIDC). Ver stack-cicd.ts.",
+        "MaxSessionDuration": 3600,
+        "RoleName": "RecantoParaisoDeploy-dev",
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "RoleDeDeployDefaultPolicyA46F8F71": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::123456789012:role/cdk-hnb659fds-deploy-role-123456789012-sa-east-1",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::123456789012:role/cdk-hnb659fds-file-publishing-role-123456789012-sa-east-1",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AssumirRolesDoBootstrapDoCdk",
+            },
+            {
+              "Action": "ssm:GetParameter",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":ssm:sa-east-1:123456789012:parameter/cdk-bootstrap/hnb659fds/version",
+                  ],
+                ],
+              },
+              "Sid": "LerVersaoDoBootstrap",
+            },
+            {
+              "Action": "cloudformation:DescribeStacks",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":cloudformation:sa-east-1:123456789012:stack/RecantoParaisoFrontend-dev/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":cloudformation:sa-east-1:123456789012:stack/RecantoParaisoCdn-dev/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "LerSaidasDasStacks",
+            },
+            {
+              "Action": "s3:ListBucket",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::ImportValue": "TesteFrontenddev:ExportsOutputFnGetAttBucket83908E77Arn063C8555",
+              },
+              "Sid": "ListarOBucketDoSite",
+            },
+            {
+              "Action": [
+                "s3:PutObject",
+                "s3:DeleteObject",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::ImportValue": "TesteFrontenddev:ExportsOutputFnGetAttBucket83908E77Arn063C8555",
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "EscreverOSite",
+            },
+            {
+              "Action": [
+                "s3:PutObject",
+                "s3:DeleteObject",
+              ],
+              "Effect": "Deny",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::ImportValue": "TesteFrontenddev:ExportsOutputFnGetAttBucket83908E77Arn063C8555",
+                    },
+                    "/midia/*",
+                  ],
+                ],
+              },
+              "Sid": "NuncaTocarNaMidia",
+            },
+            {
+              "Action": "cloudfront:CreateInvalidation",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudfront::123456789012:distribution/",
+                    {
+                      "Fn::ImportValue": "TesteCdndev:ExportsOutputRefDistribuicao056F2606E78B6077",
+                    },
+                  ],
+                ],
+              },
+              "Sid": "InvalidarOCache",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "RoleDeDeployDefaultPolicyA46F8F71",
+        "Roles": [
+          {
+            "Ref": "RoleDeDeploy97525A07",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
     },
   },
 }
@@ -1017,6 +1241,14 @@ exports[`stage prod > stack auth 1`] = `
 exports[`stage prod > stack cdn 1`] = `
 {
   "Outputs": {
+    "ExportsOutputRefDistribuicao056F2606E78B6077": {
+      "Export": {
+        "Name": "TesteCdnprod:ExportsOutputRefDistribuicao056F2606E78B6077",
+      },
+      "Value": {
+        "Ref": "Distribuicao056F2606",
+      },
+    },
     "IdDaDistribuicao": {
       "Value": {
         "Ref": "Distribuicao056F2606",
@@ -1326,6 +1558,222 @@ function handler(event) {
         "Name": "sa-east-1TesteCdnprodReescritaDeRota098D1A49",
       },
       "Type": "AWS::CloudFront::Function",
+    },
+  },
+}
+`;
+
+exports[`stage prod > stack cicd 1`] = `
+{
+  "Outputs": {
+    "ArnDaRoleDeDeploy": {
+      "Value": {
+        "Fn::GetAtt": [
+          "RoleDeDeploy97525A07",
+          "Arn",
+        ],
+      },
+    },
+  },
+  "Parameters": {},
+  "Resources": {
+    "RoleDeDeploy97525A07": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:sub": "repo:bmaraujo/faz-recanto-paraiso:environment:prod",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::123456789012:oidc-provider/token.actions.githubusercontent.com",
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Deploy do stage prod pelo GitHub Actions (OIDC). Ver stack-cicd.ts.",
+        "MaxSessionDuration": 3600,
+        "RoleName": "RecantoParaisoDeploy-prod",
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "RoleDeDeployDefaultPolicyA46F8F71": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::123456789012:role/cdk-hnb659fds-deploy-role-123456789012-sa-east-1",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::123456789012:role/cdk-hnb659fds-file-publishing-role-123456789012-sa-east-1",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AssumirRolesDoBootstrapDoCdk",
+            },
+            {
+              "Action": "ssm:GetParameter",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":ssm:sa-east-1:123456789012:parameter/cdk-bootstrap/hnb659fds/version",
+                  ],
+                ],
+              },
+              "Sid": "LerVersaoDoBootstrap",
+            },
+            {
+              "Action": "cloudformation:DescribeStacks",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":cloudformation:sa-east-1:123456789012:stack/RecantoParaisoFrontend-prod/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":cloudformation:sa-east-1:123456789012:stack/RecantoParaisoCdn-prod/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "LerSaidasDasStacks",
+            },
+            {
+              "Action": "s3:ListBucket",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::ImportValue": "TesteFrontendprod:ExportsOutputFnGetAttBucket83908E77Arn063C8555",
+              },
+              "Sid": "ListarOBucketDoSite",
+            },
+            {
+              "Action": [
+                "s3:PutObject",
+                "s3:DeleteObject",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::ImportValue": "TesteFrontendprod:ExportsOutputFnGetAttBucket83908E77Arn063C8555",
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "EscreverOSite",
+            },
+            {
+              "Action": [
+                "s3:PutObject",
+                "s3:DeleteObject",
+              ],
+              "Effect": "Deny",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::ImportValue": "TesteFrontendprod:ExportsOutputFnGetAttBucket83908E77Arn063C8555",
+                    },
+                    "/midia/*",
+                  ],
+                ],
+              },
+              "Sid": "NuncaTocarNaMidia",
+            },
+            {
+              "Action": "cloudfront:CreateInvalidation",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudfront::123456789012:distribution/",
+                    {
+                      "Fn::ImportValue": "TesteCdnprod:ExportsOutputRefDistribuicao056F2606E78B6077",
+                    },
+                  ],
+                ],
+              },
+              "Sid": "InvalidarOCache",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "RoleDeDeployDefaultPolicyA46F8F71",
+        "Roles": [
+          {
+            "Ref": "RoleDeDeploy97525A07",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
     },
   },
 }
