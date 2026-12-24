@@ -275,7 +275,7 @@ describe("criar casa", () => {
     expect(botao(raiz, "Identificação").textContent).toContain("tem campos com erro");
     expect(botao(raiz, "A casa").textContent).toContain("tem campos com erro");
     expect(botao(raiz, "Comodidades").textContent).not.toContain("tem campos com erro");
-    expect(document.activeElement?.id).toBe("campo-nome");
+    await esperar(() => document.activeElement?.id === "campo-nome", () => `foco em #${document.activeElement?.id ?? ""}`);
     expect(document.getElementById("campo-nome")?.getAttribute("aria-invalid")).toBe("true");
   });
 
@@ -334,7 +334,8 @@ describe("criar casa", () => {
 
     botao(raiz, "Criar casa").click();
     await esperar(() => texto().includes("já está em uso por outra casa"), () => texto());
-    expect(document.activeElement?.id).toBe("campo-slug");
+    // O foco vai ao campo no efeito seguinte à mensagem: espera, em vez de apostar na ordem.
+    await esperar(() => document.activeElement?.id === "campo-slug", () => `foco em #${document.activeElement?.id ?? ""}`);
     expect(texto()).toContain("casa-do-lago-2");
 
     botao(raiz, "Usar esta sugestão").click();

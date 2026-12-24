@@ -213,7 +213,7 @@ describe("salvar", () => {
     botao(raiz, "Salvar preços").click();
     await esperar(() => texto().includes("A diária base precisa ser maior que zero."), () => texto());
     expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
-    expect(document.activeElement?.id).toBe("campo-precos-diariaBase");
+    await esperar(() => document.activeElement?.id === "campo-precos-diariaBase", () => `foco em #${document.activeElement?.id ?? ""}`);
   });
 
   it("campo em branco ou ilegível também bloqueia, dizendo o que fazer", async () => {
