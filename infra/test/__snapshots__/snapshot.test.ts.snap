@@ -485,7 +485,7 @@ exports[`stage dev > stack cicd 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:sub": "repo:bmaraujo/faz-recanto-paraiso:environment:dev",
+                  "token.actions.githubusercontent.com:sub": "repo:bmaraujo@8039621/faz-recanto-paraiso@1414627077:environment:dev",
                 },
               },
               "Effect": "Allow",
@@ -1586,7 +1586,7 @@ exports[`stage prod > stack cicd 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:sub": "repo:bmaraujo/faz-recanto-paraiso:environment:prod",
+                  "token.actions.githubusercontent.com:sub": "repo:bmaraujo@8039621/faz-recanto-paraiso@1414627077:environment:prod",
                 },
               },
               "Effect": "Allow",

@@ -7,7 +7,7 @@
  * - **Sem chave AWS guardada no GitHub.** O GitHub prova a identidade do job e a AWS
  *   devolve credenciais de 1 hora.
  * - **Confiança por `sub` EXATO**, amarrado ao *Environment* do GitHub
- *   (`repo:<dono>/<repo>:environment:<stage>`). Nunca `StringLike`, nunca `*`: um
+ *   (`repo:<dono>@<id>/<repo>@<id>:environment:<stage>`). Nunca `StringLike`, nunca `*`: um
  *   `sub` frouxo deixa QUALQUER repositório do GitHub assumir a role. O Environment
  *   `prod` exige aprovação manual, então a aprovação vira parte da fronteira.
  * - **Uma role por stage.** A role de `dev` não consegue assumir a de `prod`.
@@ -29,8 +29,18 @@ import type { Construct } from "constructs";
 
 import { exigirRegiaoFixa, sufixoStage, type ConfigStage } from "../config/index.js";
 
-/** Repositório autorizado a assumir a role. Se mudar de dono/nome, a role para de funcionar (de propósito). */
-export const REPOSITORIO_GITHUB = "bmaraujo/faz-recanto-paraiso";
+/**
+ * Identificador IMUTÁVEL do repositório autorizado: `<dono>@<id do dono>/<repo>@<id do repo>`.
+ *
+ * Este repositório usa o "subject imutável" do GitHub (`use_immutable_subject`), então o
+ * `sub` do token traz os ids numéricos, e não só os nomes. Vantagem de segurança: se o
+ * repositório for apagado e recriado com o mesmo nome (ou o dono renomeado e o nome antigo
+ * reaproveitado por outra pessoa), o id muda e a role deixa de confiar nele.
+ *
+ * Como conferir: `gh api repos/<dono>/<repo>/actions/oidc/customization/sub`
+ * (`sub_claim_prefix`). Se mudar de dono/repositório, a role para de funcionar (de propósito).
+ */
+export const REPOSITORIO_GITHUB = "bmaraujo@8039621/faz-recanto-paraiso@1414627077";
 
 const EMISSOR_OIDC_GITHUB = "token.actions.githubusercontent.com";
 const PUBLICO_ESPERADO = "sts.amazonaws.com";

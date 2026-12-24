@@ -303,7 +303,7 @@ Pré-lançamentos (`v1.2.0-rc.1`) vão só até o `dev`. O `prod` só roda para 
 | Controle | Valor |
 |---|---|
 | Autenticação | OIDC, **sem chave AWS guardada** no GitHub; credenciais de 1 hora |
-| Quem assume | `sub` **exato** `repo:bmaraujo/faz-recanto-paraiso:environment:<stage>` + `aud=sts.amazonaws.com`. `StringEquals`, nunca curinga |
+| Quem assume | `sub` **exato** `repo:bmaraujo@8039621/faz-recanto-paraiso@1414627077:environment:<stage>` (formato **imutável**, com os ids numéricos; o formato só com nomes é recusado) + `aud=sts.amazonaws.com`. `StringEquals`, nunca curinga |
 | Isolamento | A role de `dev` não assume a de `prod` (Environments diferentes). **Mas** `dev` e `prod` estão na mesma conta e usam as mesmas roles do bootstrap do CDK, então um job com a role de `dev` consegue implantar stacks de `prod`. Por isso o Environment `dev` também precisa de restrição (ver configuração abaixo) |
 | Permissões | Assumir só `cdk-hnb659fds-deploy-role` e `file-publishing-role`; ler a versão do bootstrap (SSM); `DescribeStacks` das stacks `frontend` e `cdn`; `s3:ListBucket/PutObject/DeleteObject` no bucket do site; `cloudfront:CreateInvalidation` em **uma** distribuição |
 | Proteção da mídia | `Deny` de `PutObject`/`DeleteObject` em `midia/*` (fotos das casas), mesmo que o script erre |
