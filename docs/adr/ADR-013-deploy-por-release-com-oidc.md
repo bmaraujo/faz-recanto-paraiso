@@ -16,7 +16,7 @@ de fork. Se a confiança da role for frouxa, terceiros chegam à conta AWS.
 
 - **OIDC**, sem chave AWS guardada no GitHub.
 - **Uma role por stage**, confiando em `sub` exato do *Environment* do GitHub
-  (`repo:<dono>/<repo>:environment:<stage>`). `dev` sem aprovação; `prod` com aprovação manual.
+  (`repo:<dono>@<id>/<repo>@<id>:environment:<stage>`, o formato imutável que o repositório emite). `dev` sem aprovação; `prod` com aprovação manual.
 - A role **não** é administradora: só assume as roles do bootstrap do CDK e publica o site.
 - A stack `cicd` é implantada **à mão**, nunca pelo workflow.
 - O provedor OIDC do GitHub já existe na conta (a AWS permite um por URL): é **importado**.

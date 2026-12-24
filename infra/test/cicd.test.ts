@@ -6,7 +6,7 @@
 import { Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
 
-import { REPOSITORIO_GITHUB, subDoEnvironment } from "../lib/stack-cicd.js";
+import { subDoEnvironment } from "../lib/stack-cicd.js";
 
 import { sintetizar } from "./apoio.js";
 
@@ -61,9 +61,16 @@ describe.each(["dev", "prod"] as const)("role de deploy do GitHub - stage %s", (
     expect(Object.keys(declaracao.Condition ?? {})).toEqual(["StringEquals"]);
     expect(declaracao.Condition?.StringEquals).toEqual({
       [`${EMISSOR}:aud`]: "sts.amazonaws.com",
-      [`${EMISSOR}:sub`]: `repo:${REPOSITORIO_GITHUB}:environment:${stage}`,
+      // Formato IMUTÁVEL: o GitHub emite os ids numéricos do dono e do repositório (este
+      // repositório usa `use_immutable_subject`). Se o repositório for apagado e recriado
+      // com o mesmo nome, o id muda e a role deixa de confiar nele. Valor literal de
+      // propósito: o teste não pode herdar um erro da constante.
+      [`${EMISSOR}:sub`]: `repo:bmaraujo@8039621/faz-recanto-paraiso@1414627077:environment:${stage}`,
     });
     expect(subDoEnvironment(stage)).not.toContain("*");
+    // O formato antigo (só nomes) NÃO é emitido por este repositório: aceitá-lo seria
+    // confiar num nome que alguém pode recriar.
+    expect(subDoEnvironment(stage)).not.toContain("repo:bmaraujo/faz-recanto-paraiso:");
   });
 
   it("o provedor OIDC é o existente na conta (importado, não criado)", () => {
