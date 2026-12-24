@@ -24,8 +24,14 @@ function reescritaDoDetalhe(): PluginDoAstro {
   };
 }
 
-// Para ver dados reais em desenvolvimento: PUBLIC_API_PROXY=https://<function-url> npm run dev -w site
+// Para ver dados reais em desenvolvimento:
+//   PUBLIC_API_PROXY=https://<cloudfront-ou-function-url-da-api-publica>   (vitrine, `/api/*`)
+//   PUBLIC_ADMIN_API_PROXY=https://<function-url-da-api-admin>             (backoffice, `/api/admin/*`)
+// São duas funções diferentes: mandar tudo para a do admin faria a vitrine receber 401.
 const alvoDaApi = process.env.PUBLIC_API_PROXY;
+const alvoDaApiAdmin = process.env.PUBLIC_ADMIN_API_PROXY;
+// As fotos vêm de `/midia/*` (CloudFront). Sem isto, as miniaturas do backoffice local não carregam.
+const alvoDaMidia = process.env.PUBLIC_MIDIA_PROXY;
 
 export default defineConfig({
   integrations: [preact()],
@@ -34,7 +40,12 @@ export default defineConfig({
   vite: {
     plugins: [reescritaDoDetalhe()],
     server: {
-      proxy: alvoDaApi === undefined ? {} : { "/api": { target: alvoDaApi, changeOrigin: true } },
+      proxy: {
+        // `/api/admin` vem ANTES de `/api`: o Vite usa a primeira regra que casa.
+        ...(alvoDaApiAdmin === undefined ? {} : { "/api/admin": { target: alvoDaApiAdmin, changeOrigin: true } }),
+        ...(alvoDaApi === undefined ? {} : { "/api": { target: alvoDaApi, changeOrigin: true } }),
+        ...(alvoDaMidia === undefined ? {} : { "/midia": { target: alvoDaMidia, changeOrigin: true } }),
+      },
     },
   },
 });

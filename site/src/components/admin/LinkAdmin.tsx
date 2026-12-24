@@ -9,16 +9,19 @@ import { useAdmin } from "./contexto";
 export function LinkAdmin({
   para,
   atual = false,
+  classe,
   children,
 }: {
   para: string;
   atual?: boolean;
+  classe?: string;
   children: ComponentChildren;
 }) {
   const { navegar } = useAdmin();
   return (
     <a
       href={para}
+      class={classe}
       aria-current={atual ? "page" : undefined}
       onClick={(evento) => {
         // Clique com Ctrl/Cmd/Shift ou botão do meio: deixa o navegador abrir em outra aba.

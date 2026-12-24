@@ -3,11 +3,17 @@
  * pura que a tela chama a cada mudança de URL. Cresce junto com as telas (casa, fotos, preços...).
  * docs/03-tecnico/11-frontend.md#backoffice-admin.
  */
+import { ehUlid } from "@recanto/shared/comum";
+
 export type RotaDoAdmin =
   | { nome: "inicio" }
   | { nome: "casas" }
+  | { nome: "casa-nova" }
+  | { nome: "casa"; casaId: string }
   | { nome: "callback" }
   | { nome: "desconhecida" };
+
+const PREFIXO_DE_CASA = "/admin/casas/";
 
 export function resolverRotaDoAdmin(caminho: string): RotaDoAdmin {
   const limpo = caminho.length > 1 ? caminho.replace(/\/$/, "") : caminho;
@@ -16,9 +22,16 @@ export function resolverRotaDoAdmin(caminho: string): RotaDoAdmin {
       return { nome: "inicio" };
     case "/admin/casas":
       return { nome: "casas" };
+    case "/admin/casas/nova":
+      return { nome: "casa-nova" };
     case "/admin/callback":
       return { nome: "callback" };
-    default:
-      return { nome: "desconhecida" };
   }
+
+  if (limpo.startsWith(PREFIXO_DE_CASA)) {
+    const casaId = limpo.slice(PREFIXO_DE_CASA.length);
+    // Só um ULID é um identificador de casa: qualquer outra coisa nem vai à API.
+    if (ehUlid(casaId)) return { nome: "casa", casaId };
+  }
+  return { nome: "desconhecida" };
 }

@@ -151,6 +151,14 @@ sobrescrever `index.html`.
 > uma distribuição, um OAC). O isolamento vem da **política de IAM por prefixo**, não
 > da separação física.
 
+### CORS do bucket
+
+O navegador envia a foto direto ao S3 (presigned POST), de outra origem: sem CORS o envio é
+bloqueado antes de sair. A regra é só `POST`, só das origens do próprio site (`siteUrl` e, no
+`dev`, o servidor local de `urlsLocaisDeLogin`), nunca `*`. CORS não é autorização: quem pode
+gravar o quê continua sendo a policy assinada (chave exata, tipo, até 3 MB, 5 minutos). Os testes de
+`infra/test/cdn.test.ts` travam isso, inclusive que `prod` nunca aceite `localhost`.
+
 ## Exclusão de foto
 
 ```

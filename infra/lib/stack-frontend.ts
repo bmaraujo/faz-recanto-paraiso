@@ -44,6 +44,17 @@ export class StackFrontend extends cdk.Stack {
       enforceSSL: true, // RN: TLS obrigatório — nega qualquer acesso sem aws:SecureTransport
       versioned: false, // conteúdo regenerável (site) ou já guardado no item da casa (fotos)
       lifecycleRules: [{ abortIncompleteMultipartUploadAfter: cdk.Duration.days(7) }],
+      // O backoffice envia as fotos direto ao S3 (presigned POST, UC-A03): o navegador exige CORS
+      // para esse POST entre origens. Só POST e só as origens do próprio site (e, no `dev`, do
+      // servidor local) - nunca "*". Quem pode gravar o quê continua sendo a policy assinada.
+      cors: [
+        {
+          allowedMethods: [s3.HttpMethods.POST],
+          allowedOrigins: [config.siteUrl, ...config.urlsLocaisDeLogin],
+          allowedHeaders: ["*"],
+          maxAge: 3000,
+        },
+      ],
       removalPolicy: config.retemBucketAoDestruirStack
         ? cdk.RemovalPolicy.RETAIN
         : cdk.RemovalPolicy.DESTROY,

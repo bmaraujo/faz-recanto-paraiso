@@ -7,6 +7,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./slug": "./src/dominio/slug.ts",
+    "./comum": "./src/schemas/comum.ts",
+    "./comodidades": "./src/comodidades.ts",
+    "./casas": "./src/dominio/casas.ts",
+    "./casa-schema": "./src/schemas/casa.ts",
     "./formato": "./src/dominio/formato.ts",
     "./datas": "./src/dominio/datas.ts",
     "./precos": "./src/dominio/precos.ts",

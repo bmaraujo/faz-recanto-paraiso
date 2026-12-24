@@ -1,5 +1,5 @@
 /** Textos do backoffice em pt-BR para o que a API devolve como código. */
-import type { ResumoAdminDaCasa, StatusCasa } from "@recanto/shared";
+import type { ItemFaltandoParaAtivar, ResumoAdminDaCasa, StatusCasa } from "@recanto/shared";
 
 const FUSO = "America/Sao_Paulo";
 
@@ -44,3 +44,25 @@ export function formatarAtualizacao(iso: string): string {
   const valor = (tipo: string): string => partes.find((p) => p.type === tipo)?.value ?? "";
   return `${valor("day")}/${valor("month")}/${valor("year")} às ${valor("hour")}:${valor("minute")}`;
 }
+
+/** O que o servidor lista em `CASA_INCOMPLETA` (RN7), na linguagem de quem vai corrigir. */
+const ROTULO_ITEM_FALTANDO = {
+  fotos: "adicionar ao menos uma foto",
+  fotoPrincipal: "escolher a foto principal",
+  textoAlternativo: "preencher o texto alternativo de todas as fotos",
+  precos: "configurar preços válidos",
+  resumo: "preencher o resumo",
+  descricao: "preencher a descrição",
+} as const satisfies Record<ItemFaltandoParaAtivar, string>;
+
+/** Item desconhecido (servidor mais novo que a tela) aparece como veio, em vez de sumir. */
+export function rotuloDoItemFaltando(item: string): string {
+  return (ROTULO_ITEM_FALTANDO as Record<string, string>)[item] ?? item;
+}
+
+/** A ação que o botão de status faz em cada estado (UC-A02: "troca em um clique"). */
+export const ACAO_DE_STATUS = {
+  RASCUNHO: { destino: "ATIVA", rotulo: "Ativar" },
+  ATIVA: { destino: "INATIVA", rotulo: "Desativar" },
+  INATIVA: { destino: "ATIVA", rotulo: "Reativar" },
+} as const satisfies Record<StatusCasa, { destino: StatusCasa; rotulo: string }>;

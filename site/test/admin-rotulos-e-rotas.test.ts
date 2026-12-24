@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatarAtualizacao, pendenciasDaCasa, rotuloDoStatus } from "../src/lib/admin/rotulos";
+import { ACAO_DE_STATUS, formatarAtualizacao, pendenciasDaCasa, rotuloDoItemFaltando, rotuloDoStatus } from "../src/lib/admin/rotulos";
 import { resolverRotaDoAdmin } from "../src/lib/admin/rotaDoAdmin";
 
 describe("resolverRotaDoAdmin", () => {
@@ -13,6 +13,23 @@ describe("resolverRotaDoAdmin", () => {
   ] as const)("%s → %s", (caminho, nome) => {
     expect(resolverRotaDoAdmin(caminho)).toEqual({ nome });
   });
+
+  it("/admin/casas/nova é a tela de nova casa", () => {
+    expect(resolverRotaDoAdmin("/admin/casas/nova")).toEqual({ nome: "casa-nova" });
+  });
+
+  it("/admin/casas/<ULID> é a tela da casa, com ou sem barra final", () => {
+    const id = "01HQAAAAAAAAAAAAAAAAAAAAAA";
+    expect(resolverRotaDoAdmin(`/admin/casas/${id}`)).toEqual({ nome: "casa", casaId: id });
+    expect(resolverRotaDoAdmin(`/admin/casas/${id}/`)).toEqual({ nome: "casa", casaId: id });
+  });
+
+  it.each(["/admin/casas/abc", "/admin/casas/01HQ", "/admin/casas/../x", "/admin/casas/01HQAAAAAAAAAAAAAAAAAAAAAA/fotos", "/admin/casas/01HQAAAAAAAAAAAAAAAAAAAAAU"])(
+    "%s não é uma casa (nem chega à API)",
+    (caminho) => {
+      expect(resolverRotaDoAdmin(caminho)).toEqual({ nome: "desconhecida" });
+    },
+  );
 
   it.each(["/admin/nao-existe", "/admin/casas/abc/fotos/x/y", "/outro", "/admin/callback/extra"])(
     "%s é desconhecida (a tela explica, não quebra)",
@@ -59,5 +76,29 @@ describe("formatarAtualizacao", () => {
 
   it("data inválida não quebra a lista", () => {
     expect(formatarAtualizacao("não é data")).toBe("—");
+  });
+});
+
+describe("rotuloDoItemFaltando (RN7)", () => {
+  it("traduz cada item que o servidor pode listar", () => {
+    expect(rotuloDoItemFaltando("fotos")).toBe("adicionar ao menos uma foto");
+    expect(rotuloDoItemFaltando("precos")).toBe("configurar preços válidos");
+    expect(rotuloDoItemFaltando("textoAlternativo")).toBe("preencher o texto alternativo de todas as fotos");
+  });
+
+  it("item desconhecido aparece como veio, em vez de sumir", () => {
+    expect(rotuloDoItemFaltando("novoItem")).toBe("novoItem");
+  });
+});
+
+describe("ACAO_DE_STATUS (um clique)", () => {
+  it("rascunho ativa, ativa desativa, inativa reativa", () => {
+    expect(ACAO_DE_STATUS.RASCUNHO).toEqual({ destino: "ATIVA", rotulo: "Ativar" });
+    expect(ACAO_DE_STATUS.ATIVA).toEqual({ destino: "INATIVA", rotulo: "Desativar" });
+    expect(ACAO_DE_STATUS.INATIVA).toEqual({ destino: "ATIVA", rotulo: "Reativar" });
+  });
+
+  it("nenhuma ação leva de volta a rascunho (o servidor recusa)", () => {
+    for (const acao of Object.values(ACAO_DE_STATUS)) expect(acao.destino).not.toBe("RASCUNHO");
   });
 });
