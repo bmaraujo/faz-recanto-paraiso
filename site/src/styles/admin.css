@@ -184,3 +184,223 @@ body.admin {
   background: var(--cor-selo-inativa-fundo);
   color: var(--cor-erro);
 }
+
+/* ---- Título de tela com ação ao lado ---- */
+.admin-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2) var(--espaco-3);
+}
+.admin-titulo h1 {
+  margin: 0;
+}
+.admin-casa__nao-publicada {
+  margin: var(--espaco-1) 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--cor-acento);
+}
+.admin-casa__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-2);
+}
+.acao-de-status {
+  display: grid;
+  gap: var(--espaco-2);
+}
+.painel-de-status {
+  display: grid;
+  gap: var(--espaco-2);
+  justify-items: start;
+  margin-block: var(--espaco-3);
+  padding: var(--espaco-3);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+.painel-de-status p {
+  margin: 0;
+}
+
+/* ---- Exclusão com confirmação ---- */
+.botao--perigo {
+  background: var(--cor-erro);
+  color: var(--cor-sobre-primaria);
+}
+.botao--perigo:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.confirmar-exclusao {
+  display: grid;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-2);
+  padding: var(--espaco-3);
+  border: 2px solid var(--cor-erro);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+.confirmar-exclusao p {
+  margin: 0;
+}
+.confirmar-exclusao__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+/* ---- Formulário ---- */
+.formulario-casa {
+  margin-top: var(--espaco-3);
+}
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+  border-bottom: 2px solid var(--cor-borda);
+}
+.aba {
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-3);
+  font: inherit;
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  cursor: pointer;
+}
+.aba[aria-selected="true"] {
+  color: var(--cor-primaria-escura);
+  border-bottom-color: var(--cor-primaria);
+}
+.aba__alerta {
+  color: var(--cor-erro);
+}
+[role="tabpanel"] {
+  padding-top: var(--espaco-3);
+}
+[role="tabpanel"][hidden] {
+  display: none;
+}
+.campo {
+  display: grid;
+  gap: var(--espaco-1);
+  margin-bottom: var(--espaco-3);
+  min-width: 0;
+}
+.campo__rotulo {
+  font-weight: 600;
+}
+.campo__controle {
+  width: 100%;
+  min-height: var(--alvo-toque);
+  padding: var(--espaco-2) var(--espaco-3);
+  font: inherit;
+  color: var(--cor-texto);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-texto-suave);
+  border-radius: calc(var(--raio) / 2);
+}
+textarea.campo__controle {
+  resize: vertical;
+}
+.campo__controle:disabled {
+  background: var(--cor-selo-rascunho-fundo);
+  color: var(--cor-texto-suave);
+}
+.campo--erro .campo__controle {
+  border-color: var(--cor-erro);
+  border-width: 2px;
+}
+.campo__ajuda {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--cor-texto-suave);
+}
+.campo__erro {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--cor-erro);
+}
+.campo__marcar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-toque);
+}
+.campo__marcar input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.campos-em-linha {
+  display: grid;
+  gap: 0 var(--espaco-3);
+}
+@media (min-width: 48rem) {
+  .campos-em-linha {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.lista-editavel,
+.comodidades {
+  margin: 0 0 var(--espaco-3);
+  padding: var(--espaco-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+.lista-editavel legend,
+.comodidades legend {
+  padding-inline: var(--espaco-2);
+  font-weight: 600;
+}
+.lista-editavel__linha {
+  display: grid;
+  gap: 0 var(--espaco-3);
+  align-items: end;
+  margin-bottom: var(--espaco-2);
+  padding-bottom: var(--espaco-2);
+  border-bottom: 1px dashed var(--cor-borda);
+}
+@media (min-width: 48rem) {
+  .lista-editavel__linha {
+    grid-template-columns: 1fr 1fr 2fr auto;
+  }
+}
+.lista-editavel__remover {
+  margin-bottom: var(--espaco-3);
+}
+.comodidades__grade {
+  display: grid;
+  gap: 0 var(--espaco-3);
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+}
+.formulario-casa__avisos {
+  display: grid;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-3);
+}
+.formulario-casa__rodape {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-4);
+  padding-block: var(--espaco-3);
+  background: var(--cor-fundo);
+  border-top: 1px solid var(--cor-borda);
+}
+.botao:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  filter: none;
+}

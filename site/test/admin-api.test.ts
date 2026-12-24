@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { ClienteAdmin, ErroAdmin, mensagemDoErro } from "../src/lib/admin/apiAdmin";
+import { ClienteAdmin, codigoDoErro, ErroAdmin, mensagemDoErro } from "../src/lib/admin/apiAdmin";
 import type { ResultadoToken } from "../src/lib/admin/sessao";
 
 function resposta(status: number, corpo: unknown = {}): Response {
@@ -158,5 +158,66 @@ describe("mensagemDoErro (acionável: diz o que houve e o que fazer)", () => {
   it("nunca devolve 'erro inesperado' para algo desconhecido", () => {
     expect(mensagemDoErro(new Error("x"))).not.toMatch(/inesperado/i);
     expect(mensagemDoErro(undefined)).toMatch(/tente novamente/i);
+  });
+});
+
+describe("casa (UC-A02)", () => {
+  const ID = "01HQAAAAAAAAAAAAAAAAAAAAAA";
+  const entrada = { nome: "Casa do Lago" } as never;
+
+  function ultima(buscar: ReturnType<typeof montar>["buscar"]) {
+    const [url, init] = buscar.mock.calls.at(-1) ?? [];
+    return { url, metodo: init?.method, corpo: init?.body === undefined ? undefined : JSON.parse(String(init.body)) };
+  }
+
+  it("obterCasa: GET na casa", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { casaId: ID }));
+    expect(await cliente.obterCasa(ID)).toEqual({ casaId: ID });
+    expect(ultima(buscar)).toMatchObject({ url: `/api/admin/casas/${ID}`, metodo: "GET" });
+  });
+
+  it("criarCasa: POST com o corpo da casa", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(201, { casaId: ID }));
+    await cliente.criarCasa(entrada);
+    expect(ultima(buscar)).toEqual({ url: "/api/admin/casas", metodo: "POST", corpo: { nome: "Casa do Lago" } });
+  });
+
+  it("atualizarCasa: PUT com a versão que o admin leu (E9)", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { casaId: ID }));
+    await cliente.atualizarCasa(ID, entrada, 7);
+    expect(ultima(buscar)).toEqual({ url: `/api/admin/casas/${ID}`, metodo: "PUT", corpo: { nome: "Casa do Lago", versao: 7 } });
+  });
+
+  it("alterarStatusDaCasa: POST em /status com o destino", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { casaId: ID }));
+    await cliente.alterarStatusDaCasa(ID, "ATIVA");
+    expect(ultima(buscar)).toEqual({ url: `/api/admin/casas/${ID}/status`, metodo: "POST", corpo: { status: "ATIVA" } });
+  });
+
+  it("excluirCasa: DELETE, sem corpo", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { casaId: ID }));
+    await cliente.excluirCasa(ID);
+    expect(ultima(buscar)).toEqual({ url: `/api/admin/casas/${ID}`, metodo: "DELETE", corpo: undefined });
+  });
+
+  it("o identificador vai codificado no caminho (nunca abre outra rota)", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, {}));
+    await cliente.obterCasa("../../x?y=1");
+    expect(ultima(buscar).url).toBe("/api/admin/casas/..%2F..%2Fx%3Fy%3D1");
+  });
+
+  it("codigoDoErro devolve o código de regra do servidor", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(409, { erro: "SLUG_EM_USO", mensagem: "Este endereço já está em uso.", detalhes: {} }));
+    const erro = await falha(cliente.criarCasa(entrada));
+    expect(erro.tipo).toBe("CONFLITO");
+    expect(codigoDoErro(erro)).toBe("SLUG_EM_USO");
+    expect(codigoDoErro(new Error("x"))).toBeUndefined();
   });
 });

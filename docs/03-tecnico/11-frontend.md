@@ -105,6 +105,7 @@ SPA em Preact, carregada por um `index.html` em `/admin/`, com roteamento client
 | Reserva (detalhe) | `/admin/reservas/:id` | A07, A08, A09, A10 |
 | Nova reserva manual | `/admin/reservas/nova` | [A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md) |
 | Casas (lista) | `/admin/casas` | [A02](../02-casos-de-uso/admin/UC-A02-gerenciar-casas.md) |
+| Casa (nova) | `/admin/casas/nova` | A02 |
 | Casa (editar) | `/admin/casas/:id` | A02, A03, A04 |
 | Bloqueios | `/admin/bloqueios` | [A05](../02-casos-de-uso/admin/UC-A05-gerenciar-bloqueios.md) |
 | E-mails | `/admin/emails` | [A12](../02-casos-de-uso/admin/UC-A12-editar-templates-email.md) |
@@ -125,6 +126,20 @@ SPA em Preact, carregada por um `index.html` em `/admin/`, com roteamento client
 | **Rascunho local** | Formulários longos (casa, template) guardam rascunho no `localStorage` por id, e oferecem restaurar ao reabrir depois de uma queda |
 | **Fuso** | Toda data/hora exibida já vem formatada do servidor em `America/Sao_Paulo` |
 | **Mobile** | O painel, a agenda e a tela de reserva precisam funcionar bem no celular — é onde o admin decide |
+
+### Formulário de casa (UC-A02)
+
+- **Estado:** tudo texto (é o que o `<input>` entrega; `""` precisa ser diferente de `0`). A
+  conversão para o corpo da API e a validação ficam em `lib/admin/formularioCasa.ts`, sem tela.
+- **Validação:** o mesmo `casaEntradaSchema` do servidor roda no navegador, com as mensagens
+  traduzidas. O servidor continua sendo quem decide; o navegador só evita a ida e volta.
+- **Abas:** todas montadas, só uma visível, para trocar de aba não perder o que foi digitado nem o
+  foco do erro. Quem tem campo inválido ganha o marcador `●` (e o texto para leitor de tela); depois
+  de um envio recusado, a aba do primeiro erro abre e o campo recebe o foco.
+- **Rascunho:** `localStorage` por `casaId` (`nova` para casa nova), gravado 500 ms depois da última
+  tecla e apagado ao salvar. **Nunca guarda o endereço completo** (RN11).
+- **Versões:** o `PUT` envia a `versao` lida; trocar o status pela mesma tela atualiza essa versão.
+- **Slug:** sugerido pelo nome até o admin escrever o seu; travado quando a casa deixa de ser rascunho (RN4).
 
 ### Tratamento de erro padronizado
 

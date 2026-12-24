@@ -8,7 +8,8 @@
  *   403 → sem permissão     409 → conflito (a tela explica o que mudou)
  *   400/422 → campos com erro     429 → aguardar     rede/timeout → tentar novamente
  */
-import type { ResumoAdminDaCasa } from "@recanto/shared";
+import type { Casa, ResumoAdminDaCasa, StatusCasa } from "@recanto/shared";
+import type { CasaEntrada } from "@recanto/shared/casa-schema";
 
 import type { CorpoDeErro } from "../api";
 
@@ -70,6 +71,11 @@ export function mensagemDoErro(erro: unknown): string {
   }
 }
 
+/** O código de regra do servidor (`SLUG_EM_USO`, `CONFLITO_VERSAO`...), quando o erro trouxe um. */
+export function codigoDoErro(erro: unknown): string | undefined {
+  return erro instanceof ErroAdmin ? erro.corpo?.erro : undefined;
+}
+
 function classificar(status: number): TipoErroAdmin {
   if (status === 403) return "SEM_PERMISSAO";
   if (status === 404) return "NAO_ENCONTRADO";
@@ -103,6 +109,8 @@ export interface FonteDeToken {
   renovarAgora: () => Promise<ResultadoToken>;
 }
 
+const caminhoDaCasa = (casaId: string): string => `/api/admin/casas/${encodeURIComponent(casaId)}`;
+
 type Metodo = "GET" | "POST" | "PUT" | "DELETE";
 
 export class ClienteAdmin {
@@ -115,6 +123,29 @@ export class ClienteAdmin {
     const dados = await this.chamar<{ casas?: unknown }>("GET", "/api/admin/casas");
     if (!Array.isArray(dados.casas)) throw new ErroAdmin("SERVIDOR");
     return dados.casas as ResumoAdminDaCasa[];
+  }
+
+  async obterCasa(casaId: string): Promise<Casa> {
+    return this.chamar<Casa>("GET", caminhoDaCasa(casaId));
+  }
+
+  /** A casa nasce em RASCUNHO, qualquer que seja o corpo (RN1). */
+  async criarCasa(entrada: CasaEntrada): Promise<Casa> {
+    return this.chamar<Casa>("POST", "/api/admin/casas", entrada);
+  }
+
+  /** `versao` é a que o admin leu: se outra aba salvou antes, o servidor recusa com `CONFLITO_VERSAO` (E9). */
+  async atualizarCasa(casaId: string, entrada: CasaEntrada, versao: number): Promise<Casa> {
+    return this.chamar<Casa>("PUT", caminhoDaCasa(casaId), { ...entrada, versao });
+  }
+
+  /** Ativar valida RN7 no servidor (`CASA_INCOMPLETA`, com `detalhes.faltando`). */
+  async alterarStatusDaCasa(casaId: string, status: StatusCasa): Promise<Casa> {
+    return this.chamar<Casa>("POST", `${caminhoDaCasa(casaId)}/status`, { status });
+  }
+
+  async excluirCasa(casaId: string): Promise<void> {
+    await this.chamar<unknown>("DELETE", caminhoDaCasa(casaId));
   }
 
   async chamar<T>(metodo: Metodo, caminho: string, corpo?: unknown): Promise<T> {
