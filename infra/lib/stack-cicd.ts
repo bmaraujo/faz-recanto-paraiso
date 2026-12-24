@@ -127,7 +127,7 @@ export class StackCicd extends cdk.Stack {
     );
   }
 
-  /** `site/scripts/publicar.sh` lê o nome do bucket e o id da distribuição nas saídas das stacks. */
+  /** `site/scripts/publicar.sh` lê o bucket, a distribuição e os dados do login nas saídas das stacks. */
   private permitirLerSaidasDasStacks(stage: ConfigStage["stage"]): void {
     const arnDaStack = (nome: string): string =>
       `arn:${this.partition}:cloudformation:${this.region}:${this.account}:stack/${sufixoStage(nome, stage)}/*`;
@@ -136,7 +136,7 @@ export class StackCicd extends cdk.Stack {
       new iam.PolicyStatement({
         sid: "LerSaidasDasStacks",
         actions: ["cloudformation:DescribeStacks"],
-        resources: [arnDaStack("RecantoParaisoFrontend"), arnDaStack("RecantoParaisoCdn")],
+        resources: [arnDaStack("RecantoParaisoFrontend"), arnDaStack("RecantoParaisoCdn"), arnDaStack("RecantoParaisoAuth")],
       }),
     );
   }

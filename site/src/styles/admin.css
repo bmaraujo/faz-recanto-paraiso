@@ -1,0 +1,186 @@
+/*
+ * Estilos do backoffice (`/admin`). Reaproveita os tokens e as classes de `base.css` (botão,
+ * mensagem, esqueleto). Celular primeiro: é onde o administrador decide (docs/03-tecnico/11-frontend.md).
+ */
+body.admin {
+  background: var(--cor-fundo);
+  min-height: 100vh;
+}
+
+.admin-conteudo {
+  width: min(100% - 2rem, var(--largura-conteudo));
+  margin-inline: auto;
+}
+
+.admin-principal {
+  padding-block: var(--espaco-4) var(--espaco-6);
+}
+
+.admin-aviso {
+  max-width: 32rem;
+}
+
+/* ---- Cabeçalho ---- */
+.admin-cabecalho {
+  background: var(--cor-primaria-escura);
+  color: var(--cor-sobre-escuro);
+}
+.admin-cabecalho__interno {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2) var(--espaco-4);
+  padding-block: var(--espaco-2);
+}
+.admin-cabecalho__marca {
+  font-family: var(--fonte-titulo);
+  font-weight: 700;
+  font-size: 1.125rem;
+  margin-right: auto;
+}
+.admin-cabecalho__marca small {
+  display: block;
+  font-family: var(--fonte);
+  font-weight: 400;
+  font-size: 0.8125rem;
+  opacity: 0.85;
+}
+.admin-cabecalho nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  padding-inline: var(--espaco-2);
+  color: var(--cor-sobre-escuro);
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+}
+.admin-cabecalho nav a[aria-current="page"] {
+  border-bottom-color: var(--cor-sobre-escuro);
+}
+.admin-cabecalho :focus-visible {
+  outline: 3px solid var(--cor-foco-sobre-escuro);
+  outline-offset: 2px;
+}
+.admin-cabecalho__conta {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+.admin-cabecalho__email {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+/* Botão contornado sobre o cabeçalho escuro. */
+.admin-cabecalho .botao--contorno {
+  color: var(--cor-sobre-escuro);
+  box-shadow: inset 0 0 0 2px var(--cor-sobre-escuro);
+}
+.botao--pequeno {
+  padding-inline: var(--espaco-3);
+}
+
+/* ---- Lista de casas ---- */
+.esqueleto--baixo {
+  min-height: 6rem;
+}
+.admin-lista {
+  display: grid;
+  gap: var(--espaco-3);
+  padding: 0;
+  margin: var(--espaco-3) 0 0;
+  list-style: none;
+}
+@media (min-width: 48rem) {
+  .admin-lista {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.admin-casa {
+  display: flex;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+.admin-casa__foto {
+  flex: none;
+  width: 6rem;
+  height: 4.5rem;
+  border-radius: calc(var(--raio) / 2);
+  overflow: hidden;
+  background: var(--cor-destaque-suave);
+}
+.admin-casa__foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.admin-casa__sem-foto {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 0.8125rem;
+  color: var(--cor-texto-suave);
+}
+.admin-casa__corpo {
+  min-width: 0;
+}
+.admin-casa__nome {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.admin-casa__destaque {
+  font-family: var(--fonte);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+  white-space: nowrap;
+}
+.admin-casa__fatos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-3);
+  margin: var(--espaco-1) 0 0;
+  font-size: 0.9375rem;
+  color: var(--cor-texto-suave);
+}
+.admin-casa__pendencias,
+.admin-casa__pronta,
+.admin-casa__atualizada {
+  margin: var(--espaco-1) 0 0;
+  font-size: 0.875rem;
+}
+.admin-casa__pendencias {
+  color: var(--cor-erro);
+}
+.admin-casa__pronta {
+  color: var(--cor-primaria);
+  font-weight: 600;
+}
+.admin-casa__atualizada {
+  color: var(--cor-texto-suave);
+}
+
+/* ---- Selos de status ---- */
+.selo {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.selo--ativa {
+  background: var(--cor-selo-ativa-fundo);
+  color: var(--cor-primaria-escura);
+}
+.selo--rascunho {
+  background: var(--cor-selo-rascunho-fundo);
+  color: var(--cor-texto-suave);
+}
+.selo--inativa {
+  background: var(--cor-selo-inativa-fundo);
+  color: var(--cor-erro);
+}

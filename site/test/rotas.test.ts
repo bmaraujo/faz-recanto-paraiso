@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CAMINHO_SHELL_DETALHE, extrairSlugDoCaminho, reescreverRota } from "../src/lib/rotas";
+import { CAMINHO_SHELL_ADMIN, CAMINHO_SHELL_DETALHE, extrairSlugDoCaminho, reescreverRota } from "../src/lib/rotas";
 
 describe("rotas do detalhe", () => {
   it("extrai o slug com e sem barra final", () => {
@@ -24,4 +24,24 @@ describe("rotas do detalhe", () => {
   it("o shell não é, ele mesmo, uma rota de casa", () => {
     expect(extrairSlugDoCaminho(CAMINHO_SHELL_DETALHE)).toBeUndefined();
   });
+});
+
+describe("rotas do backoffice (SPA em /admin)", () => {
+  it.each(["/admin", "/admin/", "/admin/casas", "/admin/casas/01HQABC", "/admin/callback", "/admin/reservas/nova"])(
+    "%s abre o shell do admin",
+    (caminho) => {
+      expect(reescreverRota(caminho)).toBe(CAMINHO_SHELL_ADMIN);
+    },
+  );
+
+  it.each(["/admin/config.json", "/admin/index.html", "/admin/algo.js"])("arquivo (%s) passa intacto", (caminho) => {
+    expect(reescreverRota(caminho)).toBe(caminho);
+  });
+
+  it.each(["/administrador", "/administracao/casas", "/adminx", "/casas/admin", "/"])(
+    "%s não é do admin (só /admin e /admin/*)",
+    (caminho) => {
+      expect(reescreverRota(caminho)).not.toBe(CAMINHO_SHELL_ADMIN);
+    },
+  );
 });

@@ -48,4 +48,19 @@ describe("CloudFront Function de reescrita", () => {
       expect(abreShell, slug).toBe(ehSlugValido(slug));
     }
   });
+
+  it.each(["/admin", "/admin/", "/admin/casas", "/admin/casas/01HQABC", "/admin/callback", "/admin/reservas/nova"])(
+    "%s abre o shell do backoffice (SPA)",
+    (entrada) => {
+      expect(reescrever(entrada)).toBe("/admin/index.html");
+    },
+  );
+
+  it.each(["/admin/config.json", "/admin/index.html"])("arquivo do admin (%s) passa intacto", (arquivo) => {
+    expect(reescrever(arquivo)).toBe(arquivo);
+  });
+
+  it.each(["/administrador", "/adminx", "/casas/admin"])("%s não é do admin", (entrada) => {
+    expect(reescrever(entrada)).not.toBe("/admin/index.html");
+  });
 });

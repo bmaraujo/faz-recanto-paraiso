@@ -23,6 +23,10 @@
   --cor-destaque-suave: #eaf0e3; /* fundo de seções alternadas */
   --cor-ocupado: #5b4b3d; /* texto de dia ocupado, sobre o fundo hachurado */
   --cor-intervalo: #dcebdc; /* dias entre a entrada e a saída */
+  /* Selos de status do backoffice (texto sobre fundo, pares conferidos em contraste.test.ts). */
+  --cor-selo-ativa-fundo: #dcebdc;
+  --cor-selo-rascunho-fundo: #efe6d4;
+  --cor-selo-inativa-fundo: #f6dcdc;
 
   --espaco-1: 0.25rem;
   --espaco-2: 0.5rem;

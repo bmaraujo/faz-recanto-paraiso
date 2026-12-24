@@ -102,12 +102,13 @@ describe.each(["dev", "prod"] as const)("role de deploy do GitHub - stage %s", (
     expect(alvos.join()).toContain("role/cdk-hnb659fds-file-publishing-role-");
   });
 
-  it("lê as saídas só das stacks frontend e cdn deste stage", () => {
+  it("lê as saídas só das stacks frontend, cdn e auth deste stage", () => {
     const ler = permissoes.find((d) => d.Sid === "LerSaidasDasStacks");
     expect(ler?.Action).toBe("cloudformation:DescribeStacks");
     const alvos = JSON.stringify(ler?.Resource);
     expect(alvos).toContain(`stack/RecantoParaisoFrontend-${stage}/*`);
     expect(alvos).toContain(`stack/RecantoParaisoCdn-${stage}/*`);
+    expect(alvos).toContain(`stack/RecantoParaisoAuth-${stage}/*`);
   });
 
   it("nunca escreve nem apaga em midia/ (fotos das casas), mesmo que o script erre", () => {
