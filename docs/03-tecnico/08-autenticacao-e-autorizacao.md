@@ -61,6 +61,25 @@ Não existe conta de hóspede. Não existe login público.
 > (ver [segurança](../05-conformidade/01-seguranca.md)). A pré-visualização de template
 > em `<iframe sandbox>` existe exatamente por isso.
 
+### Configuração do login na SPA (`/admin/config.json`)
+
+A SPA precisa saber o domínio da Hosted UI e o id do App Client. Eles **não** entram no build:
+o build é o mesmo para `dev` e `prod` (ADR-012) e roda sem credenciais da AWS. O
+`site/scripts/publicar.sh` lê as saídas da stack `auth` (`DominioDoLogin`, `UserPoolClientId`) e
+grava `/admin/config.json` no bucket, com `Cache-Control: no-cache`.
+
+| Cuidado | Como |
+|---|---|
+| Não é segredo | Os dois valores são públicos; o App Client não tem segredo e a proteção é o PKCE |
+| Arquivo adulterado não pode redirecionar o login | A SPA só aceita `<prefixo>.auth.<regiao>.amazoncognito.com` (sem esquema, porta, caminho nem usuário); o script valida o mesmo formato antes de gravar |
+| O `sync --delete` não pode apagá-lo | O arquivo não vem do `dist/`; o script o exclui do `--delete` |
+| Redirecionamento aberto após o login | A rota de retorno só é aceita se for `/admin` ou `/admin/...` (`destinoSeguro`) |
+| Desenvolvimento local | `astro dev` aceita `PUBLIC_ADMIN_LOGIN_DOMINIO` e `PUBLIC_ADMIN_CLIENT_ID` (só em `DEV`; o ramo some do build) |
+
+URLs de retorno aceitas pelo Cognito (`ConfigStage`): `siteUrl` + `urlsLocaisDeLogin`. Em `dev` há
+`http://localhost:4321`; em `prod` a lista é **vazia** (um servidor local de qualquer pessoa
+receberia o `code` do login), e um teste trava isso.
+
 ### Validação do JWT na Lambda
 
 Biblioteca: **`aws-jwt-verify`** (oficial da AWS, sem dependências nativas).

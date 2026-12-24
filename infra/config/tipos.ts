@@ -32,6 +32,12 @@ export interface ConfigStage {
   readonly retencaoLogDias: number;
   readonly siteUrl: string;
   /**
+   * URLs EXTRAS aceitas como retorno do login (sem barra final). Só para desenvolver o backoffice
+   * contra o Cognito do stage: `prod` deve ficar vazio, senão um servidor local de qualquer
+   * pessoa poderia receber o `code` do login.
+   */
+  readonly urlsLocaisDeLogin: readonly string[];
+  /**
    * `undefined` = sem reserva (o limite da conta já é o teto). Só preencha
    * depois de aumentar a cota "Concurrent executions" no Service Quotas.
    */

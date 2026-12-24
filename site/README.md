@@ -43,6 +43,21 @@ npm run test:lighthouse     # Lighthouse CI (>= 90 nas 4 categorias, mobile)
 PUBLIC_API_MOCK=1 npm run dev   # desenvolvimento sem AWS
 ```
 
+## Backoffice em desenvolvimento
+
+O login é contra o Cognito do `dev` (não há mock do login). Use os valores das saídas da stack
+`RecantoParaisoAuth-dev` (`DominioDoLogin` e `UserPoolClientId`) e a URL da API do `dev`:
+
+```bash
+PUBLIC_ADMIN_LOGIN_DOMINIO=<DominioDoLogin> \
+PUBLIC_ADMIN_CLIENT_ID=<UserPoolClientId> \
+PUBLIC_API_PROXY=<URL da Function URL da api-admin> \
+npm run dev          # abre http://localhost:4321/admin
+```
+
+`http://localhost:4321` já está entre as URLs de retorno do `dev`. Em produção o `/admin/config.json`
+é gravado pelo `npm run publicar`.
+
 ## Metas (critério de aceite)
 
 Lighthouse **≥ 90** em Performance, Acessibilidade, Melhores Práticas e SEO, em

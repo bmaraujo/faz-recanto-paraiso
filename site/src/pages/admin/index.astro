@@ -1,0 +1,29 @@
+---
+/**
+ * Casca do backoffice. Todas as rotas sob `/admin` abrem ESTA página (CloudFront Function em
+ * produção, middleware do Vite em desenvolvimento) e a SPA escolhe a tela.
+ *
+ * Não é indexável (`noindex` aqui e `Disallow` em `robots.txt`) e não usa o layout público: sem
+ * cabeçalho do site, rodapé nem botão de WhatsApp.
+ */
+import "../../styles/base.css";
+import "../../styles/admin.css";
+import { AppAdmin } from "../../components/admin/AppAdmin";
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Administração | Recanto Paraíso</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="admin">
+    <AppAdmin client:only="preact" />
+    <noscript>
+      <p class="admin-conteudo admin-principal">O backoffice precisa de JavaScript para funcionar.</p>
+    </noscript>
+  </body>
+</html>

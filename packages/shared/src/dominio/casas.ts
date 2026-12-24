@@ -102,6 +102,29 @@ export function construirChaveFoto(
 
 /** Uma foto embutida no item da casa (docs/03-tecnico/02-modelo-de-dados.md,
  * seção "Fotos"). `principal` é exclusiva: no máximo uma foto por casa a tem. */
+/**
+ * Uma linha de `GET /api/admin/casas` (UC-A02): o que a lista do backoffice mostra.
+ * Mora aqui para o backend (que monta a linha) e a tela (que a lê) concordarem sobre o formato.
+ */
+export interface ResumoAdminDaCasa {
+  casaId: string;
+  slug: string;
+  nome: string;
+  status: StatusCasa;
+  ordem: number;
+  destaque: boolean;
+  capacidadeMaxima: number;
+  totalFotos: number;
+  publicacaoPendente: boolean;
+  temPrecos: boolean;
+  /** Pronta para ser ativada (RN7): resumo, descrição, fotos e preços válidos. */
+  completa: boolean;
+  /** Caminho da foto principal (`/midia/...`); ausente se a casa ainda não tem foto principal. */
+  fotoPrincipalUrl?: string;
+  reservasAtivas: number;
+  atualizadoEm: string;
+}
+
 export interface Foto {
   fotoId: string;
   chave: string;

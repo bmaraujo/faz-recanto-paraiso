@@ -27,6 +27,8 @@ export class StackAuth extends cdk.Stack {
     super(scope, id, props);
     exigirRegiaoFixa(this.region);
     const { config } = props;
+    // O site publicado e, só em `dev`, o servidor local (`config.urlsLocaisDeLogin`).
+    const urlsDoSite = [config.siteUrl, ...config.urlsLocaisDeLogin];
 
     // RN3 (UC-A01): mínimo 12 caracteres, maiúscula, minúscula, número e símbolo.
     this.userPool = new cognito.UserPool(this, "UserPool", {
@@ -53,17 +55,16 @@ export class StackAuth extends cdk.Stack {
       oAuth: {
         flows: { authorizationCodeGrant: true },
         scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],
-        callbackUrls: [`${config.siteUrl}/admin/callback`],
-        logoutUrls: [`${config.siteUrl}/admin`],
+        callbackUrls: urlsDoSite.map((url) => `${url}/admin/callback`),
+        logoutUrls: urlsDoSite.map((url) => `${url}/admin`),
       },
       accessTokenValidity: cdk.Duration.hours(1), // RN6
       refreshTokenValidity: cdk.Duration.days(30), // RN6
       idTokenValidity: cdk.Duration.hours(1),
     });
 
-    this.userPool.addDomain("Dominio", {
-      cognitoDomain: { domainPrefix: sufixoStage("recanto-paraiso", config.stage) },
-    });
+    const prefixoDoDominio = sufixoStage("recanto-paraiso", config.stage);
+    this.userPool.addDomain("Dominio", { cognitoDomain: { domainPrefix: prefixoDoDominio } });
 
     new cognito.UserPoolGroup(this, "GrupoAdmin", {
       userPool: this.userPool,
@@ -73,5 +74,9 @@ export class StackAuth extends cdk.Stack {
 
     new cdk.CfnOutput(this, "UserPoolId", { value: this.userPool.userPoolId });
     new cdk.CfnOutput(this, "UserPoolClientId", { value: this.userPoolClient.userPoolClientId });
+    // Domínio da Hosted UI (sem esquema). O `site/scripts/publicar.sh` o grava em `/admin/config.json`.
+    new cdk.CfnOutput(this, "DominioDoLogin", {
+      value: `${prefixoDoDominio}.auth.${this.region}.amazoncognito.com`,
+    });
   }
 }

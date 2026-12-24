@@ -46,6 +46,7 @@ import {
   type Casa,
   type Foto,
   type ProblemaConfig,
+  type ResumoAdminDaCasa,
   type TipoFotoAceito,
 } from "@recanto/shared";
 
@@ -767,7 +768,7 @@ async function listarCasasHandler(): Promise<APIGatewayProxyStructuredResultV2> 
       });
       const fotoPrincipal = casa.fotos.find((foto) => foto.principal);
 
-      return {
+      const linha: ResumoAdminDaCasa = {
         casaId: casa.casaId,
         slug: casa.slug,
         nome: casa.nome,
@@ -779,10 +780,11 @@ async function listarCasasHandler(): Promise<APIGatewayProxyStructuredResultV2> 
         publicacaoPendente: casa.publicacaoPendente,
         temPrecos: precosValidos,
         completa: completude.completa,
-        fotoPrincipalUrl: fotoPrincipal === undefined ? undefined : `/${fotoPrincipal.chave}`,
+        ...(fotoPrincipal === undefined ? {} : { fotoPrincipalUrl: `/${fotoPrincipal.chave}` }),
         reservasAtivas: 0,
         atualizadoEm: casa.atualizadoEm,
       };
+      return linha;
     }),
   );
 

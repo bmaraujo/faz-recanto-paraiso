@@ -14,6 +14,14 @@ import { ehSlugValido } from "@recanto/shared/slug";
 
 export const CAMINHO_SHELL_DETALHE = "/detalhe-da-casa/";
 
+/**
+ * O backoffice é uma SPA: toda rota sob `/admin` (`/admin/casas`, `/admin/casas/<id>`) abre a
+ * MESMA página e o roteador do navegador decide a tela. Sem isto, abrir um link direto
+ * (o do e-mail de nova solicitação, por exemplo) daria 404.
+ */
+export const CAMINHO_SHELL_ADMIN = "/admin/";
+const RAIZ_ADMIN = "/admin";
+
 const PREFIXO_CASAS = "/casas/";
 
 /**
@@ -26,8 +34,18 @@ export function extrairSlugDoCaminho(caminho: string): string | undefined {
   return ehSlugValido(resto) ? resto : undefined;
 }
 
-/** Devolve o caminho do shell para `/casas/<slug>`; qualquer outro caminho passa intacto. */
+/**
+ * Só `/admin` e `/admin/...`, e só se o último trecho não for um arquivo (`/admin/config.json`
+ * é um arquivo de verdade). `/administrador` não é do admin.
+ */
+export function ehRotaDoAdmin(caminho: string): boolean {
+  if (caminho !== RAIZ_ADMIN && !caminho.startsWith(`${RAIZ_ADMIN}/`)) return false;
+  return !caminho.slice(caminho.lastIndexOf("/") + 1).includes(".");
+}
+
+/** Devolve o caminho do shell para `/casas/<slug>` e `/admin/*`; qualquer outro caminho passa intacto. */
 export function reescreverRota(caminho: string): string {
+  if (ehRotaDoAdmin(caminho)) return CAMINHO_SHELL_ADMIN;
   return extrairSlugDoCaminho(caminho) === undefined ? caminho : CAMINHO_SHELL_DETALHE;
 }
 

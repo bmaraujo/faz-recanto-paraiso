@@ -1,0 +1,166 @@
+/**
+ * Cliente da API de admin (`/api/admin/*`). Assim como `lib/api.ts` é o único lugar que fala
+ * com a API pública, este é o único que fala com a de admin: um ponto de token, de timeout
+ * e de tradução de erro. Os componentes nunca chamam `fetch`.
+ *
+ * Tratamento padronizado (docs/03-tecnico/11-frontend.md):
+ *   401 → renova o token e repete UMA vez; se falhar, a sessão expirou
+ *   403 → sem permissão     409 → conflito (a tela explica o que mudou)
+ *   400/422 → campos com erro     429 → aguardar     rede/timeout → tentar novamente
+ */
+import type { ResumoAdminDaCasa } from "@recanto/shared";
+
+import type { CorpoDeErro } from "../api";
+
+import type { ResultadoToken } from "./sessao";
+
+/** Nada de spinner infinito (doc 11): passou disso, o admin vê o erro e tenta de novo. */
+const TIMEOUT_MS = 10_000;
+
+export type TipoErroAdmin =
+  | "SESSAO_EXPIRADA"
+  | "SEM_PERMISSAO"
+  | "SEM_CONEXAO"
+  | "TIMEOUT"
+  | "NAO_ENCONTRADO"
+  | "CONFLITO"
+  | "VALIDACAO"
+  | "LIMITE"
+  | "SERVIDOR";
+
+export class ErroAdmin extends Error {
+  readonly tipo: TipoErroAdmin;
+  readonly status: number | undefined;
+  /** Corpo `{ erro, mensagem, detalhes }` do servidor, quando houve (409, 422...). */
+  readonly corpo: CorpoDeErro | undefined;
+
+  constructor(tipo: TipoErroAdmin, status?: number, corpo?: CorpoDeErro) {
+    super(`Falha na API de admin: ${tipo}${status === undefined ? "" : ` (${String(status)})`}`);
+    this.name = "ErroAdmin";
+    this.tipo = tipo;
+    this.status = status;
+    this.corpo = corpo;
+  }
+}
+
+/** O texto para o admin: o que aconteceu e o que fazer. Nunca só "erro inesperado". */
+export function mensagemDoErro(erro: unknown): string {
+  if (!(erro instanceof ErroAdmin)) return "Algo não saiu como esperado. Tente novamente.";
+  // Nos erros de regra o servidor já escreve a mensagem para o admin (ex.: "outra aba alterou").
+  if ((erro.tipo === "CONFLITO" || erro.tipo === "VALIDACAO") && erro.corpo !== undefined) return erro.corpo.mensagem;
+  switch (erro.tipo) {
+    case "SESSAO_EXPIRADA":
+      return "Sua sessão expirou. Entre novamente para continuar.";
+    case "SEM_PERMISSAO":
+      return "Sua conta não tem permissão para acessar o backoffice.";
+    case "SEM_CONEXAO":
+      return "Não conseguimos nos conectar. Verifique sua internet e tente novamente.";
+    case "TIMEOUT":
+      return "A conexão está lenta e a resposta demorou demais. Tente novamente.";
+    case "NAO_ENCONTRADO":
+      return "Não encontramos o que você procura. Pode ter sido removido.";
+    case "CONFLITO":
+      return "Isto mudou enquanto você editava. Recarregue para ver o estado atual.";
+    case "VALIDACAO":
+      return "Alguns dados não foram aceitos. Confira os campos e tente novamente.";
+    case "LIMITE":
+      return "Muitas tentativas. Aguarde um instante e tente de novo.";
+    case "SERVIDOR":
+      return "Não conseguimos falar com o servidor agora. Tente novamente em instantes.";
+  }
+}
+
+function classificar(status: number): TipoErroAdmin {
+  if (status === 403) return "SEM_PERMISSAO";
+  if (status === 404) return "NAO_ENCONTRADO";
+  if (status === 409) return "CONFLITO";
+  if (status === 400 || status === 422) return "VALIDACAO";
+  if (status === 429) return "LIMITE";
+  return "SERVIDOR";
+}
+
+function ehCorpoDeErro(valor: unknown): valor is CorpoDeErro {
+  return (
+    typeof valor === "object" &&
+    valor !== null &&
+    typeof (valor as CorpoDeErro).erro === "string" &&
+    typeof (valor as CorpoDeErro).mensagem === "string"
+  );
+}
+
+async function lerCorpoDeErro(resposta: Response): Promise<CorpoDeErro | undefined> {
+  try {
+    const json: unknown = await resposta.json();
+    return ehCorpoDeErro(json) ? json : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** O que o cliente precisa da sessão (um subconjunto, para testar sem Cognito). */
+export interface FonteDeToken {
+  obterToken: () => Promise<ResultadoToken>;
+  renovarAgora: () => Promise<ResultadoToken>;
+}
+
+type Metodo = "GET" | "POST" | "PUT" | "DELETE";
+
+export class ClienteAdmin {
+  constructor(
+    private readonly sessao: FonteDeToken,
+    private readonly buscar: typeof fetch = (...args) => fetch(...args),
+  ) {}
+
+  async listarCasas(): Promise<ResumoAdminDaCasa[]> {
+    const dados = await this.chamar<{ casas?: unknown }>("GET", "/api/admin/casas");
+    if (!Array.isArray(dados.casas)) throw new ErroAdmin("SERVIDOR");
+    return dados.casas as ResumoAdminDaCasa[];
+  }
+
+  async chamar<T>(metodo: Metodo, caminho: string, corpo?: unknown): Promise<T> {
+    const primeira = this.tokenOuFalha(await this.sessao.obterToken());
+    const resposta = await this.enviar(metodo, caminho, corpo, primeira);
+    if (resposta.status !== 401) return this.ler<T>(resposta);
+
+    // 401: o token pode ter vencido no meio do caminho. Renova e repete UMA vez - nunca em laço.
+    const segunda = this.tokenOuFalha(await this.sessao.renovarAgora());
+    const repetida = await this.enviar(metodo, caminho, corpo, segunda);
+    if (repetida.status === 401) throw new ErroAdmin("SESSAO_EXPIRADA", 401);
+    return this.ler<T>(repetida);
+  }
+
+  private tokenOuFalha(resultado: ResultadoToken): string {
+    if (resultado.tipo === "ok") return resultado.token;
+    throw new ErroAdmin(resultado.tipo === "sem-conexao" ? "SEM_CONEXAO" : "SESSAO_EXPIRADA");
+  }
+
+  private async enviar(metodo: Metodo, caminho: string, corpo: unknown, token: string): Promise<Response> {
+    const temCorpo = corpo !== undefined;
+    try {
+      return await this.buscar(caminho, {
+        method: metodo,
+        headers: {
+          accept: "application/json",
+          authorization: `Bearer ${token}`,
+          ...(temCorpo ? { "content-type": "application/json" } : {}),
+        },
+        body: temCorpo ? JSON.stringify(corpo) : undefined,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (erro) {
+      // `AbortSignal.timeout` rejeita com `TimeoutError`; qualquer outra falha é de rede.
+      throw new ErroAdmin(erro instanceof DOMException && erro.name === "TimeoutError" ? "TIMEOUT" : "SEM_CONEXAO");
+    }
+  }
+
+  private async ler<T>(resposta: Response): Promise<T> {
+    if (!resposta.ok) {
+      throw new ErroAdmin(classificar(resposta.status), resposta.status, await lerCorpoDeErro(resposta));
+    }
+    try {
+      return (await resposta.json()) as T;
+    } catch {
+      throw new ErroAdmin("SERVIDOR", resposta.status);
+    }
+  }
+}

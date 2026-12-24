@@ -19,7 +19,7 @@ Duas aplicações no mesmo domínio, com objetivos opostos:
 | Estilos | CSS com custom properties + poucos utilitários próprios | Um site de 8 páginas não justifica Tailwind no bundle |
 | Datas | Funções próprias em `packages/shared` | `date-fns`/`luxon` pesam; precisamos de ~8 funções sobre strings `YYYY-MM-DD` |
 | Formulários | HTML nativo + validação com os schemas zod compartilhados | Zero dependência de formulário |
-| Backoffice | Preact + Preact Router | Mesma stack das ilhas; nada novo para aprender |
+| Backoffice | Preact + roteador mínimo próprio (`lib/admin/rotaDoAdmin.ts` + `useRota`) | Mesma stack das ilhas. Sem `preact-router`: são poucas rotas, e uma dependência a menos num backoffice com tokens no navegador. Reavaliar se passar de ~10 rotas |
 | Build | `astro build` | |
 
 > Sem Tailwind é uma escolha deliberada e discutível. O ganho é bundle de CSS menor e

@@ -3,6 +3,9 @@
 exports[`stage dev > stack auth 1`] = `
 {
   "Outputs": {
+    "DominioDoLogin": {
+      "Value": "recanto-paraiso-dev.auth.sa-east-1.amazoncognito.com",
+    },
     "ExportsOutputRefUserPool6BA7E5F296FD7236": {
       "Export": {
         "Name": "TesteAuthdev:ExportsOutputRefUserPool6BA7E5F296FD7236",
@@ -101,12 +104,14 @@ exports[`stage dev > stack auth 1`] = `
           "email",
         ],
         "CallbackURLs": [
+          "https://d250ftuju4nsqt.cloudfront.net/admin/callback",
           "http://localhost:4321/admin/callback",
         ],
         "ClientName": "recanto-paraiso-admin-dev",
         "GenerateSecret": false,
         "IdTokenValidity": 60,
         "LogoutURLs": [
+          "https://d250ftuju4nsqt.cloudfront.net/admin",
           "http://localhost:4321/admin",
         ],
         "RefreshTokenValidity": 43200,
@@ -429,6 +434,7 @@ exports[`stage dev > stack cdn 1`] = `
         "FunctionCode": "
 var SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 var SHELL = '/detalhe-da-casa/index.html';
+var SHELL_ADMIN = '/admin/index.html';
 
 function handler(event) {
   var request = event.request;
@@ -438,6 +444,13 @@ function handler(event) {
     var slug = uri.slice(7).replace(/\\/$/, '');
     if (slug.length >= 3 && slug.length <= 60 && SLUG.test(slug)) {
       request.uri = SHELL;
+      return request;
+    }
+  }
+
+  if (uri === '/admin' || uri.indexOf('/admin/') === 0) {
+    if (uri.slice(uri.lastIndexOf('/') + 1).indexOf('.') === -1) {
+      request.uri = SHELL_ADMIN;
       return request;
     }
   }
@@ -593,6 +606,18 @@ exports[`stage dev > stack cicd 1`] = `
                     ],
                   ],
                 },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":cloudformation:sa-east-1:123456789012:stack/RecantoParaisoAuth-dev/*",
+                    ],
+                  ],
+                },
               ],
               "Sid": "LerSaidasDasStacks",
             },
@@ -707,7 +732,7 @@ exports[`stage dev > stack dados 1`] = `
       "Properties": {
         "Name": "/recanto-paraiso/dev/site-url",
         "Type": "String",
-        "Value": "http://localhost:4321",
+        "Value": "https://d250ftuju4nsqt.cloudfront.net",
       },
       "Type": "AWS::SSM::Parameter",
     },
@@ -1104,6 +1129,9 @@ exports[`stage dev > stack frontend 1`] = `
 exports[`stage prod > stack auth 1`] = `
 {
   "Outputs": {
+    "DominioDoLogin": {
+      "Value": "recanto-paraiso-prod.auth.sa-east-1.amazoncognito.com",
+    },
     "ExportsOutputRefUserPool6BA7E5F296FD7236": {
       "Export": {
         "Name": "TesteAuthprod:ExportsOutputRefUserPool6BA7E5F296FD7236",
@@ -1530,6 +1558,7 @@ exports[`stage prod > stack cdn 1`] = `
         "FunctionCode": "
 var SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 var SHELL = '/detalhe-da-casa/index.html';
+var SHELL_ADMIN = '/admin/index.html';
 
 function handler(event) {
   var request = event.request;
@@ -1539,6 +1568,13 @@ function handler(event) {
     var slug = uri.slice(7).replace(/\\/$/, '');
     if (slug.length >= 3 && slug.length <= 60 && SLUG.test(slug)) {
       request.uri = SHELL;
+      return request;
+    }
+  }
+
+  if (uri === '/admin' || uri.indexOf('/admin/') === 0) {
+    if (uri.slice(uri.lastIndexOf('/') + 1).indexOf('.') === -1) {
+      request.uri = SHELL_ADMIN;
       return request;
     }
   }
@@ -1691,6 +1727,18 @@ exports[`stage prod > stack cicd 1`] = `
                         "Ref": "AWS::Partition",
                       },
                       ":cloudformation:sa-east-1:123456789012:stack/RecantoParaisoCdn-prod/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":cloudformation:sa-east-1:123456789012:stack/RecantoParaisoAuth-prod/*",
                     ],
                   ],
                 },

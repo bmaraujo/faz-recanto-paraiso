@@ -42,6 +42,9 @@ describe("contraste mínimo de 4,5:1 (WCAG AA)", () => {
     ["cor-primaria", "cor-destaque-suave"], // texto verde sobre seções alternadas
     ["cor-texto", "cor-destaque-suave"],
     ["cor-texto-suave", "cor-destaque-suave"],
+    ["cor-primaria-escura", "cor-selo-ativa-fundo"], // selo "Ativa" do backoffice
+    ["cor-texto-suave", "cor-selo-rascunho-fundo"], // selo "Rascunho"
+    ["cor-erro", "cor-selo-inativa-fundo"], // selo "Inativa"
   ])("%s sobre %s", (frente, fundo) => {
     expect(contraste(cor(frente), cor(fundo))).toBeGreaterThanOrEqual(4.5);
   });
