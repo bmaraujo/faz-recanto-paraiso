@@ -27,11 +27,14 @@ de fork. Se a confiança da role for frouxa, terceiros chegam à conta AWS.
 - **Chave de acesso (`AWS_ACCESS_KEY_ID`) nos secrets:** vaza e não expira.
 - **`sub` por repositório (`repo:<dono>/<repo>:*`):** qualquer branch, PR ou fork do próprio
   repositório assumiria a role; o Environment é o que carrega a aprovação.
-- **Uma role única para `dev` e `prod`:** um deploy de `dev` não pode alcançar `prod`.
+- **Uma role única para `dev` e `prod`:** descartada por separação de responsabilidade (aprovação, auditoria e revogação por stage). Isso **não** isola `prod` por completo: as duas roles assumem as mesmas roles do bootstrap do CDK (mesma conta e região), então um job de `dev` ainda consegue implantar stacks de `prod`. Fechar isso de verdade exige conta (ou qualificador de bootstrap) separada para `prod`.
 - **Permissions boundary na role:** não restringe o que o CloudFormation faz pela role de execução do
   bootstrap, então daria falsa sensação de segurança.
 
 ## Consequências
+
+- O Environment `dev` também precisa de restrição a `main` e `v*`; sem ela, o bootstrap compartilhado permite contornar a aprovação de `prod`.
+- Os jobs de deploy instalam com `--ignore-scripts` (têm `id-token: write`).
 
 - Risco residual (ver [CI/CD](../03-tecnico/12-infraestrutura-cdk.md#cicd)): quem dispara o workflow
   tem, na prática, o poder da role de execução do CloudFormation. A defesa é controlar **quem** dispara.

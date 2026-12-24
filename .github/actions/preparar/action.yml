@@ -6,6 +6,10 @@ inputs:
     description: 'Cache do npm ("npm" para ligar). Fica desligado no deploy.'
     required: false
     default: ""
+  ignorar-scripts:
+    description: 'Passe "true" para instalar sem rodar scripts de instalação dos pacotes (jobs com id-token).'
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -16,7 +20,10 @@ runs:
         cache: ${{ inputs.cache }}
     - name: Instalar dependências (exatamente as do package-lock.json)
       shell: bash
-      run: npm ci
+      env:
+        IGNORAR_SCRIPTS: ${{ inputs.ignorar-scripts }}
+      run: |
+        if [ "$IGNORAR_SCRIPTS" = "true" ]; then npm ci --ignore-scripts; else npm ci; fi
     - name: Compilar o backend
       shell: bash
       run: npm run build -w backend

@@ -304,10 +304,12 @@ Pré-lançamentos (`v1.2.0-rc.1`) vão só até o `dev`. O `prod` só roda para 
 |---|---|
 | Autenticação | OIDC, **sem chave AWS guardada** no GitHub; credenciais de 1 hora |
 | Quem assume | `sub` **exato** `repo:bmaraujo/faz-recanto-paraiso:environment:<stage>` + `aud=sts.amazonaws.com`. `StringEquals`, nunca curinga |
-| Isolamento | A role de `dev` não assume a de `prod` (Environments diferentes) |
+| Isolamento | A role de `dev` não assume a de `prod` (Environments diferentes). **Mas** `dev` e `prod` estão na mesma conta e usam as mesmas roles do bootstrap do CDK, então um job com a role de `dev` consegue implantar stacks de `prod`. Por isso o Environment `dev` também precisa de restrição (ver configuração abaixo) |
 | Permissões | Assumir só `cdk-hnb659fds-deploy-role` e `file-publishing-role`; ler a versão do bootstrap (SSM); `DescribeStacks` das stacks `frontend` e `cdn`; `s3:ListBucket/PutObject/DeleteObject` no bucket do site; `cloudfront:CreateInvalidation` em **uma** distribuição |
 | Proteção da mídia | `Deny` de `PutObject`/`DeleteObject` em `midia/*` (fotos das casas), mesmo que o script erre |
 | Sem | `AdministratorAccess`, `Action: *`, IAM/DynamoDB/Lambda direto (tudo passa pelo CloudFormation) |
+
+**Exports entre stacks.** A `cicd` recebe o bucket e a distribuição por referência, então o CloudFormation exporta o ARN do bucket e o id da distribuição. Enquanto a `cicd` existir, uma mudança em `frontend`/`cdn` que altere esses valores (ex.: substituir a distribuição) falha com "export in use". Nesse caso: remover a referência (ou destruir a `cicd` do stage), implantar a mudança e implantar a `cicd` de novo.
 
 **Quem implanta a `cicd`:** uma pessoa, à mão (`cdk deploy RecantoParaisoCicd-<stage>`). O workflow
 **não** a implanta: quem altera a role não pode ser a própria role.
@@ -322,11 +324,13 @@ aprovação, `main` protegida, 2FA na conta do GitHub e permissão de escrita s�
 - `permissions: {}` por padrão; `id-token: write` só nos jobs de deploy;
 - valores da release (tag, nome, corpo) nunca entram direto em `run:` (passam por `env:` e a tag é validada);
 - o commit da release precisa estar na `main`; o checkout usa o SHA do evento (mover a tag depois não troca o código);
-- credenciais AWS pedidas **depois** de `npm ci` e do build (scripts de instalação de pacotes não as veem);
+- `npm ci --ignore-scripts` nos jobs de deploy e credenciais AWS pedidas **depois** do build. Os jobs de deploy têm `id-token: write`, então um script de instalação de pacote poderia pedir o token OIDC sozinho; sem scripts, a instalação só baixa arquivos. Resta o risco de código de dependência rodar durante o build/`cdk deploy`: a defesa é o `package-lock.json` revisado na `main`;
+- a tag precisa concordar com a marcação de pré-lançamento (`-rc.N` só como pré-lançamento), senão `verificar` falha;
+- `concurrency` por job de deploy (`deploy-dev`, `deploy-prod`). Limite do GitHub: só uma execução fica na fila por grupo, então uma terceira release cancela a segunda que ainda não começou;
 - actions fixadas por SHA do commit; `concurrency` impede dois deploys simultâneos.
 
 **Configuração no GitHub (feita por uma pessoa, não está no código):**
-1. Environments `dev` (sem regra) e `prod` (revisor obrigatório; restringir a tags `v*`).
+1. Environments `dev` e `prod`, **ambos** restritos a deployment branches/tags (`main` e `v*`). `prod` também com revisor obrigatório. Sem a restrição em `dev`, qualquer branch usa a role de `dev` e, pelo bootstrap compartilhado, alcança `prod` sem a aprovação.
 2. Variável `AWS_ROLE_ARN` em cada Environment, com o ARN da saída `ArnDaRoleDeDeploy` da stack `cicd` do stage.
 3. Proteção da `main` (PR obrigatório, checks do CI) e aprovação de workflows para quem não é colaborador.
 
