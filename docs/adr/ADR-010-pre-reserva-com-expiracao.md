@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito. **Em parte substituído pelo [ADR-014](./ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)**: a fila de espera, descartada abaixo, foi adotada depois, e o WhatsApp passou a segurar datas |
 | **Data** | 2026-10-11 |
 | **Origem** | **Adapta a especificação inicial** (que usava bloqueio de 30 min, atrelado ao checkout de pagamento) |
 | **Decisor** | Proprietário |
@@ -26,7 +26,7 @@ poderiam pedir as mesmas datas sem que nenhuma soubesse.
 | **Pré-reserva com prazo configurável (48 h)** | Médio, limitado pelo prazo | Baixo | Média |
 | Não segurar datas (só registrar o pedido) | Nenhum | **Alto** — "achei que tinha reservado" | Baixa |
 | Segurar indefinidamente até o admin decidir | **Alto** — data travada para sempre | Baixo | Baixa |
-| Fila de espera por data | Nenhum | Médio | **Alta** |
+| Fila de espera por data | Nenhum | Médio | **Alta** (adotada depois, em versão simples: [ADR-014](./ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)) |
 | Sinal online para segurar | Nenhum | Médio | Alta (reverteria o ADR-003) |
 
 ### Por que não "só registrar o pedido"

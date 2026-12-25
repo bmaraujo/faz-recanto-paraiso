@@ -20,7 +20,8 @@ que o proprietário não precisa ter, e um visitante que não desiste esperando 
 2. Busca `GET /api/casas/{casaId}/disponibilidade?de=<hoje>&ate=<hoje + 3 meses>`.
 3. Enquanto carrega, os dias aparecem **desabilitados** com indicador de carregamento.
 4. Com a resposta, o calendário marca:
-   - noites ocupadas: indisponíveis, visualmente distintas (não só cinza-claro);
+   - noites **ocupadas**: indisponíveis, visualmente distintas (não só cinza-claro);
+   - noites **reservadas** (pré-reserva ainda válida): cor e legenda próprias ("reservado, aguardando confirmação"); selecionáveis **só** para entrar na fila ([UC-P09](./UC-P09-entrar-na-fila-de-espera.md));
    - datas fora da janela permitida: desabilitadas;
    - datas livres: selecionáveis.
 5. O visitante toca numa data livre → vira check-in provisório.
@@ -34,7 +35,8 @@ que o proprietário não precisa ter, e um visitante que não desiste esperando 
 |---|---|---|
 | A1 | Segundo toque é **antes** do check-in | Reinicia a seleção com essa data como novo check-in |
 | A2 | Segundo toque é igual ao check-in | Ignorado (estadia de zero noite não existe) |
-| A3 | Intervalo contém noite ocupada | Seleção recusada, com aviso: "Há datas ocupadas nesse período" |
+| A3 | Intervalo contém noite **ocupada** | Seleção recusada, com aviso: "Há datas ocupadas nesse período" |
+| A7 | Intervalo contém noite **reservada** e nenhuma ocupada | Seleção aceita; a tela troca o botão de reservar pelo aviso e pela entrada na fila ([UC-P09](./UC-P09-entrar-na-fila-de-espera.md)) |
 | A4 | Intervalo abaixo do mínimo de noites | Seleção aceita; a cotação informa o mínimo exigido |
 | A5 | Visitante chega com `?checkin=&checkout=` na URL | Pré-seleciona (vem do link de WhatsApp ou de um e-mail) |
 | A6 | Visitante navega para trás, antes de hoje | Botão de mês anterior desabilitado |
@@ -58,9 +60,9 @@ que o proprietário não precisa ter, e um visitante que não desiste esperando 
 
 | # | Regra |
 |---|---|
-| RN1 | Noite ocupada = `RESERVA` confirmada, `RESERVA` pendente **não vencida**, `BLOQUEIO` ou `EXTERNO` |
+| RN1 | Noite **ocupada** = `RESERVA` confirmada, `BLOQUEIO` ou `EXTERNO`. Noite **reservada** = `RESERVA` pendente **não vencida** ([ADR-014](../../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)) |
 | RN2 | Pendência **vencida** é noite livre |
-| RN3 | O tipo da ocupação **não** é revelado: ocupado é ocupado |
+| RN3 | O tipo de uma noite **ocupada** não é revelado (reserva, bloqueio e externo são iguais). A única distinção exposta é a de **reservada** (pendente); o prazo dela não é revelado |
 | RN4 | A resposta não contém nenhum dado pessoal |
 | RN5 | Datas selecionáveis: de `hoje + antecedenciaMinimaDias` até `hoje + janelaReservaMeses` |
 | RN6 | O dia do check-out **não** precisa estar livre — só as noites `[checkin, checkout)` |
@@ -99,6 +101,7 @@ GET /api/casas/{casaId}/disponibilidade?de=2026-11-01&ate=2027-01-31
   "de": "2026-11-01",
   "ate": "2027-01-31",
   "noitesOcupadas": ["2026-11-20", "2026-11-21", "2026-11-22"],
+  "noitesReservadas": ["2026-12-30"],
   "geradoEm": "2026-10-11T18:04:00-03:00"
 }
 ```
@@ -120,7 +123,8 @@ Cabeçalhos: `Cache-Control: public, max-age=60`.
 2. resolve a casa (deve estar ATIVA)
 3. Query PK = OCUPACAO#<casaId>, SK BETWEEN NOITE#<de> AND NOITE#<ate>
    paginando se necessário (ate 400 itens)
-4. filtra em memória: descarta `pendente = true AND expiraEm < agora`
+4. filtra em memória: descarta `pendente = true AND expiraEm < agora`;
+   o que sobra com `pendente = true` vai para `noitesReservadas`, o resto para `noitesOcupadas`
 5. projeta apenas `data`
 6. responde ordenado
 ```

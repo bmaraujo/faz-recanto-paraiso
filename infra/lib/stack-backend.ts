@@ -44,6 +44,9 @@ export interface PropsStackBackend extends cdk.StackProps {
  */
 const DIRETORIO_DIST_BACKEND = path.resolve(process.cwd(), "../backend/dist/handlers");
 
+/** Itens que a API pública pode criar, alterar e apagar (modelo de dados: reserva, noites, fila, contador). */
+export const PREFIXOS_ESCRITOS_PELA_API_PUBLICA = ["RESERVA#*", "OCUPACAO#*", "ESPERA#*", "ANTIABUSO#*"];
+
 export class StackBackend extends cdk.Stack {
   public readonly apiPublica: lambda.Function;
   public readonly apiAdmin: lambda.Function;
@@ -69,6 +72,25 @@ export class StackBackend extends cdk.Stack {
     // só, em vez de um GetItem por casa (UC-P01). dynamodb:Scan nunca é concedido
     // (regra do projeto).
     tabela.grant(this.apiPublica, "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query");
+    // Pedido pelo WhatsApp e fila (ADR-014): a API pública agora CRIA reservas, entradas da
+    // fila e contadores. Escrita só nos prefixos que ela precisa (`dynamodb:LeadingKeys`):
+    // nunca em CASA#, CONFIG, BLOQUEIO# nem em qualquer outro item. Sem `dynamodb:Scan`.
+    this.apiPublica.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:DeleteItem",
+          "dynamodb:TransactWriteItems",
+        ],
+        resources: [tabela.tableArn],
+        conditions: {
+          "ForAllValues:StringLike": {
+            "dynamodb:LeadingKeys": PREFIXOS_ESCRITOS_PELA_API_PUBLICA,
+          },
+        },
+      }),
+    );
     this.apiPublicaUrl = this.apiPublica.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
 
     this.apiAdmin = new LambdaNode(this, "ApiAdmin", {

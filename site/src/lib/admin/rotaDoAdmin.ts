@@ -11,6 +11,8 @@ export type RotaDoAdmin =
   | { nome: "casa-nova" }
   | { nome: "casa"; casaId: string }
   | { nome: "bloqueios" }
+  | { nome: "reservas" }
+  | { nome: "fila" }
   | { nome: "callback" }
   | { nome: "desconhecida" };
 
@@ -27,6 +29,10 @@ export function resolverRotaDoAdmin(caminho: string): RotaDoAdmin {
       return { nome: "casa-nova" };
     case "/admin/bloqueios":
       return { nome: "bloqueios" };
+    case "/admin/reservas":
+      return { nome: "reservas" };
+    case "/admin/fila":
+      return { nome: "fila" };
     case "/admin/callback":
       return { nome: "callback" };
   }

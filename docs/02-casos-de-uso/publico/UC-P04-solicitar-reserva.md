@@ -8,6 +8,9 @@
 | Fase | 2 |
 | Relacionados | [Ciclo de vida](../../01-negocio/03-ciclo-de-vida-da-reserva.md), [05 — Concorrência](../../03-tecnico/05-concorrencia-e-idempotencia.md), [UC-A06](../admin/UC-A06-ver-agenda.md), [UC-A07](../admin/UC-A07-confirmar-reserva.md) |
 
+
+> **Implementação (V1):** entregue **sem e-mail** (entrega 43 do [progresso](../../06-planejamento/03-progresso-de-implementacao.md)). Onde este documento fala em e-mail, vale o que está dito em [ADR-014](../../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md) e nas decisões 116–128: o admin avisa pelo WhatsApp e a tela mostra o aviso.
+
 ## Objetivo de negócio
 
 **O caso de uso mais importante do sistema.** Converte um visitante em um contato
@@ -55,7 +58,8 @@ proprietário recebe uma reclamação.
 
 | # | Situação | Comportamento |
 |---|---|---|
-| A1 | Visitante prefere WhatsApp | Botão alternativo com mensagem pré-preenchida ([UC-P07](./UC-P07-contato-direto.md)) |
+| A1 | Visitante prefere WhatsApp | Botão alternativo: pede nome, telefone e e-mail e **cria a mesma pré-reserva** (`origem = WHATSAPP`, 48 h) antes de abrir a conversa ([UC-P07](./UC-P07-contato-direto.md), [ADR-014](../../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)) |
+| A6 | Datas escolhidas estão "reservadas" por outra pessoa | O formulário não aparece; a tela oferece a fila ([UC-P09](./UC-P09-entrar-na-fila-de-espera.md)) |
 | A2 | Check-in muito próximo | `expiraEm` é truncado para 12 h antes do check-in; a tela informa o prazo real |
 | A3 | Visitante não preenche a observação | Campo opcional; segue |
 | A4 | Visitante já tem 2 solicitações pendentes (limite 3) | Passa normalmente |

@@ -8,6 +8,9 @@
 | Fase | 2 |
 | Relacionados | [Ciclo de vida](../../01-negocio/03-ciclo-de-vida-da-reserva.md), [05 — Concorrência](../../03-tecnico/05-concorrencia-e-idempotencia.md), [UC-A10](./UC-A10-registrar-pagamento.md), [06 — E-mails](../../03-tecnico/06-emails-e-templates.md) |
 
+
+> **Implementação (V1):** entregue **sem e-mail** (entrega 43 do [progresso](../../06-planejamento/03-progresso-de-implementacao.md)). Onde este documento fala em e-mail, vale o que está dito em [ADR-014](../../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md) e nas decisões 116–128: o admin avisa pelo WhatsApp e a tela mostra o aviso.
+
 ## Objetivo de negócio
 
 É o **ato central do negócio**. Como o pagamento acontece fora do site, a confirmação
@@ -95,6 +98,16 @@ A confirmação faz três coisas de uma vez:
 | RN10 | O contador antiabuso do e-mail é decrementado |
 | RN11 | `pagamento.situacao` continua `NAO_REGISTRADO` até o admin registrar |
 | RN12 | A confirmação é idempotente do ponto de vista do efeito: a segunda chamada falha, mas o estado final é correto e **não** há segundo e-mail |
+
+## Efeito sobre a fila de espera
+
+> **V1 (sem e-mail):** ao confirmar, a fila **não é encerrada**. As entradas das mesmas noites ganham `datasConfirmadasEm` e continuam `AGUARDANDO`, marcadas como **"precisa avisar"**: não são promovidas, a página de quem espera mostra que as datas foram confirmadas para outra pessoa (sem posição) e o admin as vê primeiro em `/admin/fila`. O admin avisa pelo WhatsApp e clica **"Já avisei"** (`DELETE /api/admin/fila/{id}` → `ENCERRADA`, vaga do e-mail liberada). A resposta de confirmar traz `filaParaAvisar` (quantas), não `filaEncerrada`. Com o e-mail ativo, volta ao descrito abaixo.
+
+Confirmar torna as noites **"ocupado"** (firmes, sem prazo) na hora. As entradas
+`AGUARDANDO` da fila das mesmas noites viram `ENCERRADA` e cada pessoa recebe `FILA_ENCERRADA`
+([ADR-014](../../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md), [UC-P09](../publico/UC-P09-entrar-na-fila-de-espera.md)).
+A tela avisa o admin **antes** de confirmar quantas pessoas serão avisadas. Falha ao avisar
+a fila não desfaz a confirmação; o aviso é reenviado.
 
 ## Contrato técnico
 

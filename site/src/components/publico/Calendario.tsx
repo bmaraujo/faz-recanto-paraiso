@@ -67,6 +67,7 @@ function classeDoDia(data: DataISO, selecao: Selecao, contexto: ContextoDoCalend
   const classes = ["dia"];
   const estado = estadoDoDia(data, contexto);
   if (estado === "OCUPADO") classes.push("dia--ocupado");
+  if (estado === "RESERVADO") classes.push("dia--reservado");
   if (estado === "FORA_DA_JANELA") classes.push("dia--fora");
   if (ehDiaDeSaida(data, contexto)) classes.push("dia--saida");
 
@@ -177,6 +178,7 @@ export function Calendario(props: Props) {
 
       <ul class="calendario__legenda" aria-hidden="true">
         <li><span class="dia-amostra" /> Disponível</li>
+        <li><span class="dia-amostra dia-amostra--reservado" /> Reservado (aguardando confirmação)</li>
         <li><span class="dia-amostra dia-amostra--ocupado" /> Ocupado</li>
         <li><span class="dia-amostra dia-amostra--selecionado" /> Sua escolha</li>
       </ul>

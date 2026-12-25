@@ -52,6 +52,19 @@ import {
 
 import { detectarTipoPorMagicNumber, extrairDimensoes } from "../domain/fotos";
 import { editarFoto, excluirFoto, reordenarFotos } from "../domain/galeria";
+import {
+  ROTA_FILA_POR_ID,
+  ROTA_RESERVA_ACAO,
+  ROTA_RESERVA_POR_ID,
+  cancelarReservaAdminHandler,
+  confirmarReservaHandler,
+  estenderPrazoHandler,
+  listarFilaAdminHandler,
+  listarReservasHandler,
+  obterReservaAdminHandler,
+  recusarReservaHandler,
+  removerEntradaDaFilaHandler,
+} from "./admin-reservas";
 import { criarBloqueioHandler, listarBloqueiosHandler, removerBloqueioHandler } from "./admin-bloqueios";
 import { avaliarCompletudeParaAtivar, ehEdicaoDeSlugPermitida } from "../domain/casas";
 import { formatarInstanteIso, hojeEmSaoPaulo } from "../domain/datas";
@@ -120,6 +133,28 @@ export async function handler(
       if (metodo === "POST") return await criarBloqueioHandler(evento, identidade);
       if (metodo === "GET") return await listarBloqueiosHandler(evento);
     }
+
+    if (metodo === "GET" && caminho === "/api/admin/reservas") return await listarReservasHandler(evento);
+    if (metodo === "GET" && caminho === "/api/admin/fila") return await listarFilaAdminHandler(evento);
+
+    const acaoMatch = metodo === "POST" ? ROTA_RESERVA_ACAO.exec(caminho) : null;
+    if (acaoMatch !== null) {
+      const id = acaoMatch[1] as string;
+      switch (acaoMatch[2]) {
+        case "confirmar":
+          return await confirmarReservaHandler(id, evento, identidade);
+        case "recusar":
+          return await recusarReservaHandler(id, evento, identidade);
+        case "cancelar":
+          return await cancelarReservaAdminHandler(id, evento, identidade);
+        default:
+          return await estenderPrazoHandler(id, evento, identidade);
+      }
+    }
+    const reservaMatch = metodo === "GET" ? ROTA_RESERVA_POR_ID.exec(caminho) : null;
+    if (reservaMatch !== null) return await obterReservaAdminHandler(reservaMatch[1] as string);
+    const filaMatch = metodo === "DELETE" ? ROTA_FILA_POR_ID.exec(caminho) : null;
+    if (filaMatch !== null) return await removerEntradaDaFilaHandler(filaMatch[1] as string);
 
     const bloqueioMatch = metodo === "DELETE" ? ROTA_BLOQUEIO_POR_ID.exec(caminho) : null;
     if (bloqueioMatch !== null) {

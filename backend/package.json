@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Lambdas (TypeScript) atras do CloudFront em /api/*",
   "scripts": {
+    "dev:local": "node scripts/servidor-local.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

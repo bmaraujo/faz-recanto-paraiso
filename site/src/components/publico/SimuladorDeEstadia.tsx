@@ -11,6 +11,7 @@ import { obterConfigPublica } from "../../lib/api";
 import {
   calcularJanela,
   lerSelecaoDaUrl,
+  modoDaSelecao,
   primeiroDiaDoMes,
   resolverClique,
   ultimoDiaDoMes,
@@ -21,14 +22,16 @@ import { limitarHospedes, cotarLocalmente, montarVisao, type EntradaDaCotacao } 
 import { useCotacaoDoServidor } from "../../lib/useCotacaoDoServidor";
 import { useDisponibilidade } from "../../lib/useDisponibilidade";
 import { useRecurso } from "../../lib/useRecurso";
-import { definirContextoWhatsApp } from "../../lib/whatsapp";
+import { definirContextoWhatsApp, montarMensagem, montarUrlWhatsApp } from "../../lib/whatsapp";
 import { Calendario } from "./Calendario";
 import { Cotacao } from "./Cotacao";
+import { PedidoDeReserva } from "./PedidoDeReserva";
 import { Carregando, Erro } from "./Estados";
 
 interface Config {
   antecedenciaMinimaDias: number;
   janelaReservaMeses: number;
+  whatsapp: string;
 }
 
 function Simulador({ casa, config }: { casa: CasaPublicaDetalhe; config: Config }) {
@@ -59,7 +62,13 @@ function Simulador({ casa, config }: { casa: CasaPublicaDetalhe; config: Config 
   const coberto = disponibilidade.carregadoAte !== undefined && disponibilidade.carregadoAte >= precisaAte;
   const situacao = disponibilidade.falhou ? "erro" : coberto ? "pronto" : "carregando";
 
-  const contexto = { ocupadas: disponibilidade.ocupadas, janela, carregadoAte: disponibilidade.carregadoAte };
+  const contexto = {
+    ocupadas: disponibilidade.ocupadas,
+    reservadas: disponibilidade.reservadas,
+    janela,
+    carregadoAte: disponibilidade.carregadoAte,
+  };
+  const modo = modoDaSelecao(selecao, contexto);
 
   const entrada: EntradaDaCotacao | undefined =
     selecao.checkin !== undefined && selecao.checkout !== undefined
@@ -150,6 +159,21 @@ function Simulador({ casa, config }: { casa: CasaPublicaDetalhe; config: Config 
         </p>
       ) : (
         <Cotacao visao={visao} checkin={entrada.checkin} checkout={entrada.checkout} hospedes={entrada.hospedes} />
+      )}
+
+      {entrada !== undefined && modo !== undefined && local !== undefined && !ehErroCotacao(local) && (
+        <PedidoDeReserva
+          casa={casa}
+          checkin={entrada.checkin}
+          checkout={entrada.checkout}
+          hospedes={entrada.hospedes}
+          modo={modo}
+          urlWhatsAppSemReserva={montarUrlWhatsApp(
+            config.whatsapp,
+            montarMensagem({ tipo: "casa", nomeDaCasa: casa.nome, checkin: entrada.checkin, checkout: entrada.checkout }),
+          )}
+          aoPrecisarAtualizar={disponibilidade.recarregar}
+        />
       )}
     </section>
   );

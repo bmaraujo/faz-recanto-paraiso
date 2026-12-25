@@ -664,6 +664,13 @@ a {
   text-decoration: line-through;
   opacity: 1;
 }
+/* Reservado (pré-reserva aguardando confirmação): pontilhado + sublinhado, nunca só cor. */
+.dia--reservado {
+  background: repeating-radial-gradient(circle at 4px 4px, var(--cor-reservado-borda) 0 1.5px, var(--cor-reservado) 1.5px 6px);
+  border-color: var(--cor-reservado-borda);
+  text-decoration: underline dotted;
+  opacity: 1;
+}
 /* Dia de saída (RN6): a noite anterior é ocupada e esta está livre — meia célula marcada. */
 .dia--saida {
   background: linear-gradient(135deg, var(--cor-borda) 0 50%, var(--cor-superficie) 50% 100%);
@@ -702,6 +709,10 @@ a {
 }
 .dia-amostra--ocupado {
   background: repeating-linear-gradient(135deg, var(--cor-borda) 0 3px, var(--cor-superficie) 3px 6px);
+}
+.dia-amostra--reservado {
+  background: repeating-radial-gradient(circle at 3px 3px, var(--cor-reservado-borda) 0 1.2px, var(--cor-reservado) 1.2px 5px);
+  border-color: var(--cor-reservado-borda);
 }
 .dia-amostra--selecionado {
   background: var(--cor-primaria);
@@ -757,4 +768,46 @@ a {
   border-radius: var(--raio);
   padding: var(--espaco-3);
   font-size: 0.9375rem;
+}
+
+/* Pedido pelo WhatsApp e fila de espera (UC-P07, UC-P09) */
+.pedido {
+  display: grid;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-4);
+  padding: var(--espaco-4);
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+.pedido h3 {
+  margin: 0;
+}
+.pedido--ok {
+  border-color: var(--cor-primaria);
+}
+.campo--largo input {
+  max-width: none;
+  width: 100%;
+}
+/* Honeypot: fora da tela, mas ainda no HTML (um robô o preenche; uma pessoa nem o vê). */
+.campo-armadilha {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.campo-aceite {
+  display: flex;
+  gap: var(--espaco-2);
+  align-items: flex-start;
+}
+.campo-aceite input {
+  margin-top: 0.3rem;
+}
+.acompanhar {
+  display: grid;
+  gap: var(--espaco-3);
+  max-width: 40rem;
 }

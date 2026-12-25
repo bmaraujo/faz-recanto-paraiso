@@ -193,7 +193,7 @@ export async function responderMock(caminho: string, corpo?: unknown): Promise<u
     const consulta = new URLSearchParams(disponibilidade[2]);
     const de = consulta.get("de") ?? "";
     const ate = consulta.get("ate") ?? "";
-    return { casaId, de, ate, noitesOcupadas: noitesOcupadasDeExemplo(de, ate) };
+    return { casaId, de, ate, noitesOcupadas: noitesOcupadasDeExemplo(de, ate), noitesReservadas: [] };
   }
 
   if (caminho === "/api/casas") {

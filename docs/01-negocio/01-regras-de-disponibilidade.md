@@ -110,10 +110,22 @@ A decisão é humana porque o custo do erro é alto.
 ## R11 — O que o público pode ver da agenda
 
 O endpoint público de disponibilidade e o `.ics` exportado devolvem **apenas datas**.
-Nunca: nome do hóspede, e-mail, telefone, valor, tipo de ocupação ou motivo do bloqueio.
+Nunca: nome do hóspede, e-mail, telefone, valor, prazo da pré-reserva, tipo de
+ocupação ou motivo do bloqueio.
 
-Para o público, "ocupado é ocupado" — não há distinção entre reserva, bloqueio e
-evento externo.
+O público vê **três estados** ([ADR-014](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)):
+
+| Estado | O que é | Aparece como |
+|---|---|---|
+| Livre | Sem ocupação, ou pendência vencida | Selecionável |
+| **Reservado** | Pré-reserva (`SOLICITADA`) ainda **dentro do prazo** | "Reservado, aguardando confirmação"; permite entrar na [fila](../02-casos-de-uso/publico/UC-P09-entrar-na-fila-de-espera.md) |
+| Ocupado | Reserva **confirmada**, bloqueio ou evento externo | Indisponível; não permite fila |
+
+Entre "ocupado" e seus motivos (reserva confirmada, bloqueio, externo) **não há
+distinção**. A única diferença exposta é a de "pendente": quem consulta sabe que existe
+um pedido sem decisão, nunca de quem nem até quando.
+
+O `.ics` **não** muda: pré-reservas válidas continuam saindo como `Indisponível`.
 
 ## R12 — Exportação iCal não ecoa o que foi importado
 
@@ -123,6 +135,13 @@ pendentes não vencidas) e `BLOQUEIO`. **Exclui** as de tipo `EXTERNO`.
 Motivo: se o Airbnb nos manda uma data e nós a devolvemos para o Booking, que a
 devolve para o Airbnb, cria-se um eco que nunca se limpa quando a reserva original é
 cancelada.
+
+## R13 — Fila de espera não ocupa noites
+
+A [fila de espera](../02-casos-de-uso/publico/UC-P09-entrar-na-fila-de-espera.md) é uma
+lista de pessoas, **não** uma ocupação. Entrar ou sair da fila nunca cria nem apaga
+`OCUPACAO#`. Só a promoção cria uma pré-reserva, e ela passa pela mesma regra de
+disponibilidade (as noites precisam estar **todas livres** no instante da promoção).
 
 ## Casos de teste obrigatórios
 

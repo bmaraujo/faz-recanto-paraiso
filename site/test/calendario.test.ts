@@ -7,6 +7,7 @@ import {
   estadoDoDia,
   gerarSemanas,
   lerSelecaoDaUrl,
+  modoDaSelecao,
   podeClicar,
   primeiraConsulta,
   primeiroDiaDoMes,
@@ -21,8 +22,17 @@ const HOJE = "2026-11-01";
 const JANELA = calcularJanela(HOJE, 1, 12);
 
 /** `null` = nada carregado ainda (um `undefined` aqui acionaria o valor padrão). */
-function contexto(ocupadas: string[], carregadoAte: string | null = "2027-01-31"): ContextoDoCalendario {
-  return { ocupadas: new Set(ocupadas), janela: JANELA, carregadoAte: carregadoAte ?? undefined };
+function contexto(
+  ocupadas: string[],
+  carregadoAte: string | null = "2027-01-31",
+  reservadas: string[] = [],
+): ContextoDoCalendario {
+  return {
+    ocupadas: new Set(ocupadas),
+    reservadas: new Set(reservadas),
+    janela: JANELA,
+    carregadoAte: carregadoAte ?? undefined,
+  };
 }
 
 // Reserva existente: check-in 17, check-out 20 → noites 17, 18 e 19 ocupadas.
@@ -202,5 +212,58 @@ describe("textos acessíveis", () => {
     expect(rotuloDoDia("2026-11-20", "OCUPADO", false)).toBe("20 de novembro de 2026, indisponível");
     expect(rotuloDoDia("2026-11-20", "LIVRE", true)).toBe("20 de novembro de 2026, disponível, selecionado");
     expect(rotuloDoDia("2026-11-20", "FORA_DA_JANELA", false)).toContain("fora do período");
+  });
+});
+
+describe("noites reservadas (ADR-014): três estados", () => {
+  // 20, 21 e 22 reservadas por outra pessoa; 17 a 19 ocupadas de forma firme.
+  const c = contexto(OCUPADAS, "2027-01-31", ["2026-11-20", "2026-11-21", "2026-11-22"]);
+
+  it("a noite reservada tem estado próprio, distinto de livre e de ocupado", () => {
+    expect(estadoDoDia("2026-11-21", c)).toBe("RESERVADO");
+    expect(estadoDoDia("2026-11-18", c)).toBe("OCUPADO");
+    expect(estadoDoDia("2026-11-25", c)).toBe("LIVRE");
+  });
+
+  it("se a mesma noite vier nas duas listas, vale ocupado", () => {
+    expect(estadoDoDia("2026-11-18", contexto(OCUPADAS, "2027-01-31", ["2026-11-18"]))).toBe("OCUPADO");
+  });
+
+  it("noite reservada recebe clique (é o caminho da fila); ocupada não", () => {
+    expect(podeClicar("2026-11-21", {}, c)).toBe(true);
+    expect(podeClicar("2026-11-18", {}, c)).toBe(false);
+  });
+
+  it("escolhendo a saída, uma data reservada serve", () => {
+    expect(podeClicar("2026-11-22", { checkin: "2026-11-20" }, c)).toBe(true);
+  });
+
+  it("um intervalo que passa por noites reservadas é aceito", () => {
+    const r = resolverClique({ checkin: "2026-11-20" }, "2026-11-23", c);
+    expect(r.aviso).toBeUndefined();
+    expect(r.selecao).toEqual({ checkin: "2026-11-20", checkout: "2026-11-23" });
+  });
+
+  it("um intervalo que passa por noite ocupada continua recusado", () => {
+    const r = resolverClique({ checkin: "2026-11-15" }, "2026-11-18", c);
+    expect(r.aviso).toBe("OCUPADO_NO_PERIODO");
+  });
+
+  it("o dia depois de uma noite reservada é dia de saída (livre, mas a noite anterior está tomada)", () => {
+    expect(ehDiaDeSaida("2026-11-23", c)).toBe(true);
+  });
+
+  it("modo da seleção: reservar quando tudo livre, fila quando alguma noite está reservada", () => {
+    expect(modoDaSelecao({ checkin: "2026-11-25", checkout: "2026-11-27" }, c)).toBe("RESERVAR");
+    expect(modoDaSelecao({ checkin: "2026-11-20", checkout: "2026-11-22" }, c)).toBe("FILA");
+    expect(modoDaSelecao({ checkin: "2026-11-22", checkout: "2026-11-25" }, c)).toBe("FILA");
+    // O dia da saída não conta: sair no dia 20 não toca a noite do dia 20.
+    expect(modoDaSelecao({ checkin: "2026-11-23", checkout: "2026-11-25" }, c)).toBe("RESERVAR");
+    expect(modoDaSelecao({ checkin: "2026-11-18" }, c)).toBeUndefined();
+    expect(modoDaSelecao({}, c)).toBeUndefined();
+  });
+
+  it("o rótulo de acessibilidade diz que está aguardando confirmação", () => {
+    expect(rotuloDoDia("2026-11-21", "RESERVADO", false)).toBe("21 de novembro de 2026, reservado, aguardando confirmação");
   });
 });

@@ -135,6 +135,18 @@ Regras de validação ao salvar um template:
 V5 é redundante com a sanitização (V5 barra na entrada, a sanitização barra na saída).
 Redundância deliberada: defesa em profundidade em texto que vai para fora.
 
+### Códigos da fila de espera
+
+| Código | Obrigatórias | Opcionais |
+|---|---|---|
+| `FILA_RECEBIDA` | `casaNome`, `checkin`, `checkout`, `posicaoFila`, `linkFila`, `whatsappLink` | `hospedeNome`, `noites`, `hospedes`, `nomeFazenda` |
+| `FILA_SUA_VEZ` | `casaNome`, `checkin`, `checkout`, `valorEstimado`, `prazoLimite`, `linkAcompanhamento`, `whatsappLink` | `hospedeNome`, `noites`, `hospedes`, `adminTelefone` |
+| `FILA_ENCERRADA` | `casaNome`, `checkin`, `checkout`, `whatsappLink` | `hospedeNome`, `nomeFazenda` |
+| `NOVA_ENTRADA_FILA_ADMIN` | `casaNome`, `checkin`, `checkout`, `hospedeNome`, `linkAdmin` | `posicaoFila`, `hospedeTelefone` |
+
+`linkFila` leva a `/fila/<esperaId>?t=<token>` (sair da fila). O token **nunca** entra no
+`whatsappLink`.
+
 ### Formatação dos valores
 
 Os valores chegam ao template **já formatados em pt-BR**, nunca crus:

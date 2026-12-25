@@ -54,6 +54,7 @@ A numeração é **estável**: um UC removido não tem seu número reaproveitado
 | [UC-P06](./publico/UC-P06-cancelar-solicitacao.md) | Desistir da solicitação | 2 |
 | [UC-P07](./publico/UC-P07-contato-direto.md) | Entrar em contato direto | 1 |
 | [UC-P08](./publico/UC-P08-exportar-calendario-ical.md) | Exportar calendário iCal | 4 |
+| [UC-P09](./publico/UC-P09-entrar-na-fila-de-espera.md) | Entrar na fila de espera | 2 |
 
 ### Admin
 
@@ -75,6 +76,7 @@ A numeração é **estável**: um UC removido não tem seu número reaproveitado
 | [UC-A14](./admin/UC-A14-publicar-site.md) | Publicar o conteúdo no site | 1 |
 | [UC-A15](./admin/UC-A15-relatorio-ocupacao.md) | Consultar relatório de ocupação | 3 |
 | [UC-A16](./admin/UC-A16-sincronizar-ical.md) | Sincronizar calendários externos | 4 |
+| [UC-A17](./admin/UC-A17-gerenciar-fila-de-espera.md) | Acompanhar a fila de espera | 2 |
 
 ## Casos de uso do sistema (sem ator humano)
 

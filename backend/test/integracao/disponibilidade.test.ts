@@ -86,7 +86,9 @@ describe("GET /api/casas/{casaId}/disponibilidade (integração)", () => {
       expect(resposta.statusCode).toBe(200);
       expect(JSON.parse(resposta.body as string)).toMatchObject({
         casaId: CASA_ID,
-        noitesOcupadas: ["2026-11-20", "2026-11-21", "2026-11-22", "2026-12-05"],
+        noitesOcupadas: ["2026-11-20", "2026-11-21", "2026-11-22"],
+        // Pendência válida é "reservada", não "ocupada" (ADR-014).
+        noitesReservadas: ["2026-12-05"],
       });
     });
 

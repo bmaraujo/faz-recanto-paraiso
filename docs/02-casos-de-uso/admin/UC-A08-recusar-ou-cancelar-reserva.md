@@ -8,6 +8,9 @@
 | Fase | 2 |
 | Relacionados | [Política de cancelamento](../../01-negocio/04-politica-de-cancelamento.md), [Ciclo de vida](../../01-negocio/03-ciclo-de-vida-da-reserva.md), [UC-A05](./UC-A05-gerenciar-bloqueios.md) |
 
+
+> **Implementação (V1):** entregue **sem e-mail** (entrega 43 do [progresso](../../06-planejamento/03-progresso-de-implementacao.md)). Onde este documento fala em e-mail, vale o que está dito em [ADR-014](../../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md) e nas decisões 116–128: o admin avisa pelo WhatsApp e a tela mostra o aviso.
+
 ## Objetivo de negócio
 
 Duas operações diferentes, agrupadas porque têm o mesmo efeito técnico (liberar as
@@ -114,6 +117,16 @@ a decisão e comunica.
 > RN6: o motivo interno existe para o admin se lembrar por que recusou ("hóspede
 > queria levar 15 pessoas"). Vazá-lo no e-mail criaria constrangimento. O e-mail usa
 > um texto genérico e cordial, do template.
+
+## Efeito sobre a fila de espera
+
+Recusar ou cancelar libera as noites; em seguida o primeiro da fila das mesmas datas é
+**promovido** automaticamente (pré-reserva de 48 h, `FILA_SUA_VEZ`), se as noites estiverem
+todas livres ([UC-P09](../publico/UC-P09-entrar-na-fila-de-espera.md)). Vale também para
+desistência do hóspede ([UC-P06](../publico/UC-P06-cancelar-solicitacao.md)) e para
+expiração. A tela avisa o admin antes de recusar. A promoção não impede nem atrasa a recusa.
+A opção "Bloquear estas datas" (A2) cancela a promoção na prática: se o admin bloqueia em
+seguida, a promoção falha por falta de noites livres.
 
 ## Contrato técnico
 

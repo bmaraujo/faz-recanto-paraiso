@@ -8,6 +8,8 @@
  * por uma única regra de lint, em vez de uma por módulo.
  */
 export {
+  classificarNoites,
+  dividirNoitesDaEstadia,
   ehErroConsultaDisponibilidade,
   listarNoitesOcupadas,
   noitesOcupadasEm,

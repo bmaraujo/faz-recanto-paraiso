@@ -5,10 +5,9 @@
  * derrubaria o Lighthouse. A mensagem nasce do contexto da página (RN2) e nunca
  * contém token de acesso (RN4) — esta função nem recebe um.
  */
-import { formatarDataPtBr } from "@recanto/shared/datas";
+import { TAMANHO_MAXIMO_MENSAGEM, mensagemDeCasa, montarUrlWhatsApp } from "@recanto/shared/whatsapp";
 
-/** E3: mensagem longa demais é cortada ANTES do encode. */
-export const TAMANHO_MAXIMO_MENSAGEM = 500;
+export { TAMANHO_MAXIMO_MENSAGEM, montarUrlWhatsApp };
 
 export type ContextoWhatsApp =
   | { tipo: "home" }
@@ -20,32 +19,9 @@ const MENSAGEM_PADRAO: Record<"home" | "lista", string> = {
   lista: "Olá! Vi as casas no site do Recanto Paraíso e gostaria de informações.",
 };
 
-function mensagemDaCasa(contexto: Extract<ContextoWhatsApp, { tipo: "casa" }>): string {
-  if (contexto.checkin !== undefined && contexto.checkout !== undefined) {
-    const periodo = `${formatarDataPtBr(contexto.checkin)} a ${formatarDataPtBr(contexto.checkout)}`;
-    return `Olá! Tenho interesse na ${contexto.nomeDaCasa} de ${periodo}. Está disponível?`;
-  }
-  return `Olá! Tenho interesse na ${contexto.nomeDaCasa}. Poderia me passar mais informações?`;
-}
-
 export function montarMensagem(contexto: ContextoWhatsApp): string {
-  const mensagem = contexto.tipo === "casa" ? mensagemDaCasa(contexto) : MENSAGEM_PADRAO[contexto.tipo];
+  const mensagem = contexto.tipo === "casa" ? mensagemDeCasa(contexto) : MENSAGEM_PADRAO[contexto.tipo];
   return mensagem.slice(0, TAMANHO_MAXIMO_MENSAGEM);
-}
-
-/** E.164 tem de 8 a 15 dígitos no total (sem o `+`); o Brasil com DDD fica em 12 ou 13. */
-const DIGITOS_MINIMO = 8;
-const DIGITOS_MAXIMO = 15;
-
-/**
- * O link `wa.me` ou `undefined` se não há número usável (A4: sem número, o botão
- * simplesmente não existe). O número é guardado em E.164 e vai para a URL só com
- * dígitos (RN1).
- */
-export function montarUrlWhatsApp(numero: string | undefined, mensagem: string): string | undefined {
-  const digitos = (numero ?? "").replace(/\D/g, "");
-  if (digitos.length < DIGITOS_MINIMO || digitos.length > DIGITOS_MAXIMO) return undefined;
-  return `https://wa.me/${digitos}?text=${encodeURIComponent(mensagem)}`;
 }
 
 // ---------------------------------------------------------------------------

@@ -38,13 +38,44 @@ proprietário precisa** para responder de uma vez:
 | `/` | `Olá! Vi o site do Recanto Paraíso e gostaria de informações sobre aluguel.` |
 | `/casas` | `Olá! Vi as casas no site do Recanto Paraíso e gostaria de informações.` |
 | `/casas/<slug>` sem datas | `Olá! Tenho interesse na Casa do Lago. Poderia me passar mais informações?` |
-| `/casas/<slug>` com datas | `Olá! Tenho interesse na Casa do Lago de 20/11/2026 a 23/11/2026, para 7 pessoas.` |
+| `/casas/<slug>` com datas | `Olá! Tenho interesse na Casa do Lago de 20/11/2026 a 23/11/2026, para 7 pessoas.` (com a reserva criada, termina com `Código: 01HQ8X`) |
 | `/reserva/<id>` | `Olá! Sobre minha solicitação da Casa do Lago, de 20 a 23/11 (código 01HQ8X).` |
 | Erro de indisponibilidade | `Olá! As datas de 20 a 23/11 na Casa do Lago estão ocupadas. Vocês têm outra opção nesse período?` |
 
 > O código da reserva na mensagem de `/reserva/<id>` é o `reservaId`, **nunca o
 > token**. O token na mensagem do WhatsApp vazaria o acesso para qualquer pessoa com
 > acesso àquela conversa.
+
+## Com datas escolhidas, o clique também reserva (Fase 2)
+
+Decisão do [ADR-014](../../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md). Na página da
+casa, com **check-in e check-out escolhidos e livres**, o botão "Falar no WhatsApp":
+
+1. abre um pequeno formulário: **nome, telefone e e-mail**, aceite da privacidade e o aviso
+   "vamos guardar estas datas para você por 48 h, até o proprietário responder";
+2. envia `POST /api/solicitacoes` com `canal: "WHATSAPP"` (mesma transação do
+   [UC-P04](./UC-P04-solicitar-reserva.md), cotação recalculada no servidor, `origem = WHATSAPP`);
+3. com o `201`, **abre o WhatsApp** com a mensagem de datas e o **código** da reserva
+   (`reservaId`, nunca o token), e mostra a confirmação com prazo e link de acompanhamento;
+4. as datas passam a aparecer como **"reservado"** para os outros visitantes
+   ([UC-P02](./UC-P02-consultar-disponibilidade.md)), que podem entrar na fila
+   ([UC-P09](./UC-P09-entrar-na-fila-de-espera.md));
+5. o administrador **aceita** a reserva ([UC-A07](../admin/UC-A07-confirmar-reserva.md)) e as noites
+   viram "ocupado" na hora.
+
+**O WhatsApp nunca deixa de funcionar:**
+
+| Situação | Comportamento |
+|---|---|
+| Sem datas escolhidas, ou em qualquer outra página | Link `wa.me` direto, como hoje; **não** reserva nada |
+| A API falha ou demora (>10 s) | O visitante ainda abre o WhatsApp, com a mensagem de interesse nas datas, e a tela avisa "as datas **não** ficaram guardadas" |
+| Datas "reservadas" por outra pessoa | O botão oferece a fila ([UC-P09](./UC-P09-entrar-na-fila-de-espera.md)) e continua oferecendo o WhatsApp para conversar |
+| Datas "ocupadas" | Seleção recusada ([UC-P02](./UC-P02-consultar-disponibilidade.md)) e o WhatsApp abre com a mensagem de "datas ocupadas" |
+| Navegador bloqueia a abertura automática | A aba é aberta em branco no clique e levada ao WhatsApp quando a reserva é criada; se ainda assim for bloqueada, a confirmação traz o botão "Abrir o WhatsApp" (um link comum) |
+
+Regras novas: o formulário usa honeypot e tempo mínimo como o UC-P04; o limite de pendentes
+por e-mail (3) vale também para este caminho; o aviso de 48 h é mostrado **antes** do clique
+final, para ninguém travar datas sem saber.
 
 ## Fluxos alternativos
 

@@ -120,23 +120,30 @@ caderno.
 - `GET /api/solicitacoes/{id}?t=`, `POST .../cancelar?t=`
 - Rotas de admin: painel, agenda, reservas, confirmar, recusar, cancelar, estender prazo
 - `cron-diario` com expiração e conclusão
+- Pedido pelo WhatsApp (`canal: WHATSAPP`) e **fila de espera**: `POST /api/fila`, promoção ao liberar noites, encerramento ao confirmar ([ADR-014](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md))
+- `GET /api/casas/{id}/disponibilidade` passa a devolver `noitesReservadas` (pendentes) separado de `noitesOcupadas`
 - SES com os e-mails essenciais (templates **fixos no código** nesta fase)
 
 **Site**
 - [UC-P04](../02-casos-de-uso/publico/UC-P04-solicitar-reserva.md) — solicitar
 - [UC-P05](../02-casos-de-uso/publico/UC-P05-acompanhar-solicitacao.md) — acompanhar
 - [UC-P06](../02-casos-de-uso/publico/UC-P06-cancelar-solicitacao.md) — desistir
+- [UC-P07](../02-casos-de-uso/publico/UC-P07-contato-direto.md) — WhatsApp com datas cria a pré-reserva
+- [UC-P09](../02-casos-de-uso/publico/UC-P09-entrar-na-fila-de-espera.md) — fila de espera
+- Calendário com três estados (livre, reservado, ocupado)
 
 **Backoffice**
 - [UC-A06](../02-casos-de-uso/admin/UC-A06-ver-agenda.md) — painel e agenda
 - [UC-A07](../02-casos-de-uso/admin/UC-A07-confirmar-reserva.md) — confirmar
 - [UC-A08](../02-casos-de-uso/admin/UC-A08-recusar-ou-cancelar-reserva.md) — recusar/cancelar
 - [UC-A09](../02-casos-de-uso/admin/UC-A09-estender-prazo.md) — estender prazo
+- [UC-A17](../02-casos-de-uso/admin/UC-A17-gerenciar-fila-de-espera.md) — acompanhar a fila
 - [UC-A13](../02-casos-de-uso/admin/UC-A13-configuracao-geral.md) — configuração
 
 **E-mails nesta fase:** `SOLICITACAO_RECEBIDA`, `NOVA_SOLICITACAO_ADMIN`,
 `RESERVA_CONFIRMADA`, `SOLICITACAO_RECUSADA`, `SOLICITACAO_EXPIRADA`,
-`RESERVA_CANCELADA`, `ALERTA_ADMIN`.
+`RESERVA_CANCELADA`, `ALERTA_ADMIN`, `FILA_RECEBIDA`, `FILA_SUA_VEZ`, `FILA_ENCERRADA`,
+`NOVA_ENTRADA_FILA_ADMIN`.
 
 ### Critérios de aceite — concorrência (bloqueantes)
 - [ ] 2 solicitações simultâneas, mesmas noites, mesma casa → **exatamente 1 passa**
@@ -166,6 +173,17 @@ caderno.
 - [ ] **Teste real completo:** solicitar → receber e-mail → confirmar no backoffice →
       receber confirmação → ver a data ocupada no site
 - [ ] **Custo do mês < US$ 2**
+
+### Critérios de aceite — WhatsApp e fila de espera
+- [ ] Clicar em "Falar no WhatsApp" com datas livres cria a pré-reserva (`origem = WHATSAPP`) **antes** de abrir a conversa
+- [ ] Com a API fora do ar, o WhatsApp abre mesmo assim e a tela avisa que as datas não foram guardadas
+- [ ] Os outros visitantes veem as noites como "reservado", não como "ocupado" nem como livre
+- [ ] Entrar na fila exige ler o aviso e nunca cria ocupação
+- [ ] Recusar, cancelar, expirar ou desistir promove o primeiro da fila e envia `FILA_SUA_VEZ`
+- [ ] Confirmar a reserva torna as noites "ocupado" na hora e encerra a fila com `FILA_ENCERRADA`
+- [ ] Duas liberações simultâneas nunca promovem duas pessoas para as mesmas noites
+- [ ] **Teste real:** reservar pelo WhatsApp → entrar na fila de outro navegador → recusar no backoffice →
+      receber `FILA_SUA_VEZ` → confirmar → ver "ocupado"
 
 > Ao fim da Fase 2 o sistema já é a fonte da verdade da ocupação. É o marco mais
 > importante do projeto.

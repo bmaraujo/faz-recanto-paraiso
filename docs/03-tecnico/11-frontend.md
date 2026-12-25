@@ -93,6 +93,40 @@ O cálculo local existe para a tela responder instantaneamente. O servidor é a
 autoridade. Divergência entre os dois é **bug**, e deve ser detectada: em `dev`, o
 cliente loga um aviso no console quando os valores diferem.
 
+### Pedido pelo WhatsApp e fila de espera (implementado na V1, sem e-mail)
+
+> Implementado em `PedidoDeReserva.tsx`, `AcompanharReserva.tsx`, `AcompanharFila.tsx`,
+> `lib/pedido.ts` e nas páginas `/reserva/` e `/fila/` (`noindex`, `referrer: no-referrer`).
+> Sem e-mail, quem entra na fila acompanha pela página (o texto pede para guardar o link).
+> O formulário usa atualização funcional de estado por causa do autopreenchimento do navegador
+> e envia o honeypot `_hp` e o tempo `_t`. O telefone, o nome e o e-mail são normalizados com
+> `@recanto/shared/contato` (sem `zod` no bundle público).
+
+Decisão do [ADR-014](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md). Sem datas, ou se a API falhar,
+o botão de WhatsApp segue sendo um link `wa.me` (UC-P07).
+
+- **Calendário com três estados:** livre, **reservado** (`noitesReservadas`, cor e legenda
+  próprias, não só cor: **azul claro com pontos**, `--cor-reservado`, contra o cinza com hachura do ocupado) e ocupado (`noitesOcupadas`). Se a API falhar, todos ficam
+  desabilitados, como hoje. O dia de transição (RN6 do UC-P02) vale para os dois estados.
+- **Botão "Falar no WhatsApp" com datas livres** abre um formulário (nome, telefone, e-mail,
+  privacidade) e, ao criar a reserva, **abre o WhatsApp sozinho** numa aba nova. Para o
+  navegador não bloquear, a aba é aberta em branco no próprio clique de "Reservar e abrir" e
+  levada ao `wa.me` quando a API responde; se a API falhar, a aba é fechada. Se mesmo assim o
+  navegador bloquear, a confirmação traz o botão "Abrir o WhatsApp". Sem datas, ou se a API
+  falhar, o link abre direto. O formulário preserva os dados em caso de erro.
+- **Telefone com máscara brasileira** enquanto se digita (`(11) 99999-9999`, ou `(11) 9999-9999`
+  para fixo), por `formatarTelefoneBr` (`shared/contato`). Número com `+` é tratado como
+  internacional e não recebe máscara. Quem valida e converte para E.164 segue sendo
+  `normalizarTelefone`, no navegador e no servidor.
+- **Entrar na fila também abre o WhatsApp sozinho**, pelo mesmo mecanismo da reserva (aba aberta
+  no clique), com a mensagem de sempre, sem código, porque ainda não há reserva.
+- **Datas "reservadas"** trocam "Solicitar reserva" por um bloco com o aviso obrigatório e o
+  formulário da fila ([UC-P09](../02-casos-de-uso/publico/UC-P09-entrar-na-fila-de-espera.md)).
+- Novas rotas públicas: `/fila/[id]?t=` (estado e "sair da fila"), com shell estático e dados
+  pela API, como `/reserva/[id]`.
+- O contrato `noitesOcupadas` muda de significado (pendentes saem dele): o cliente `lib/api.ts`,
+  `useDisponibilidade` e `lib/calendario.ts` mudam **juntos** com o backend.
+
 ## Backoffice (`/admin`)
 
 SPA em Preact, carregada por um `index.html` em `/admin/`, com roteamento client-side.
@@ -101,13 +135,14 @@ SPA em Preact, carregada por um `index.html` em `/admin/`, com roteamento client
 |---|---|---|
 | Painel | `/admin` | [A06](../02-casos-de-uso/admin/UC-A06-ver-agenda.md) |
 | Agenda (calendário) | `/admin/agenda` | A06 |
-| Reservas (lista) | `/admin/reservas` | A06 |
+| Reservas (lista, **implementada**: abas, confirmar, recusar, cancelar, estender prazo; sem rota de detalhe na V1) | `/admin/reservas` | A07, A08, A09 |
 | Reserva (detalhe) | `/admin/reservas/:id` | A07, A08, A09, A10 |
 | Nova reserva manual | `/admin/reservas/nova` | [A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md) |
 | Casas (lista) | `/admin/casas` | [A02](../02-casos-de-uso/admin/UC-A02-gerenciar-casas.md) |
 | Casa (nova) | `/admin/casas/nova` | A02 |
 | Casa (editar) | `/admin/casas/:id` | A02, A03, A04 |
 | Bloqueios | `/admin/bloqueios` | [A05](../02-casos-de-uso/admin/UC-A05-gerenciar-bloqueios.md) |
+| Fila de espera (**implementada**) | `/admin/fila` | [A17](../02-casos-de-uso/admin/UC-A17-gerenciar-fila-de-espera.md) |
 | E-mails | `/admin/emails` | [A12](../02-casos-de-uso/admin/UC-A12-editar-templates-email.md) |
 | Configuração | `/admin/config` | [A13](../02-casos-de-uso/admin/UC-A13-configuracao-geral.md) |
 | Relatório | `/admin/relatorio` | [A15](../02-casos-de-uso/admin/UC-A15-relatorio-ocupacao.md) |

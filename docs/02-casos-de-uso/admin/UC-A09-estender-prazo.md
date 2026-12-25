@@ -8,6 +8,9 @@
 | Fase | 2 |
 | Relacionados | [UC-A07](./UC-A07-confirmar-reserva.md), [Regras de disponibilidade](../../01-negocio/01-regras-de-disponibilidade.md), [Ciclo de vida](../../01-negocio/03-ciclo-de-vida-da-reserva.md) |
 
+
+> **Implementação (V1):** entregue **sem e-mail** (entrega 43 do [progresso](../../06-planejamento/03-progresso-de-implementacao.md)). Onde este documento fala em e-mail, vale o que está dito em [ADR-014](../../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md) e nas decisões 116–128: o admin avisa pelo WhatsApp e a tela mostra o aviso.
+
 ## Objetivo de negócio
 
 A negociação real nem sempre cabe em 48 horas: o hóspede está consultando a família,

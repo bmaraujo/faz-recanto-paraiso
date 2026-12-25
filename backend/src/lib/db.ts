@@ -78,6 +78,20 @@ function indiceOrdemCasas(casaId: string, ordem: number): { GSI1PK: string; GSI1
   return { GSI1PK: "CASAS", GSI1SK: `${String(ordem).padStart(4, "0")}#${casaId}` };
 }
 
+/**
+ * Cancelamento de transação por motivo que a releitura resolve: uma condição
+ * que falhou (alguém ocupou a noite) ou outra transação mexendo nos mesmos
+ * itens. Qualquer outro motivo (permissão, validação) é bug e sobe.
+ */
+export function ehConflitoDeTransacao(erro: unknown): boolean {
+  if (!(erro instanceof TransactionCanceledException)) return false;
+  const motivos = erro.CancellationReasons ?? [];
+  return (
+    motivos.length > 0 &&
+    motivos.every((m) => m.Code === "None" || m.Code === "ConditionalCheckFailed" || m.Code === "TransactionConflict")
+  );
+}
+
 export function chaveOcupacao(casaId: string, data: string): { PK: string; SK: string } {
   return { PK: `OCUPACAO#${casaId}`, SK: `NOITE#${data}` };
 }
@@ -87,6 +101,25 @@ export interface ItemOcupacao {
   SK: string;
   pendente?: boolean;
   expiraEm?: string;
+}
+
+/**
+ * `GetItem CASA#<casaId>/META`, projetando só `status` e `nome`: o que a criação de uma
+ * reserva ou de uma entrada na fila precisa saber da casa (guardar o nome na reserva evita
+ * uma leitura a cada tela e preserva o que o hóspede viu, mesmo se a casa for renomeada).
+ */
+export async function obterResumoCasa(casaId: string): Promise<{ status: string; nome: string } | undefined> {
+  const resultado = await documentoDb.send(
+    new GetCommand({
+      TableName: nomeTabela(),
+      Key: chaveCasa(casaId),
+      ProjectionExpression: "#status, nome",
+      ExpressionAttributeNames: { "#status": "status" },
+    }),
+  );
+  const item = resultado.Item as { status?: string; nome?: string } | undefined;
+  if (item?.status === undefined) return undefined;
+  return { status: item.status, nome: item.nome ?? "" };
 }
 
 /**

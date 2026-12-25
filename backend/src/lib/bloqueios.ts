@@ -6,7 +6,6 @@
  * Mora fora de `lib/db.ts` só para não inchar aquele arquivo; usa o mesmo
  * cliente, nome de tabela e builder de chave de ocupação.
  */
-import { TransactionCanceledException } from "@aws-sdk/client-dynamodb";
 import {
   GetCommand,
   QueryCommand,
@@ -17,7 +16,7 @@ import { somarDias, type DataISO, type TipoOcupacao } from "@recanto/shared";
 
 import type { Bloqueio, OcupacaoDetalhada } from "../domain/bloqueios";
 import { MAX_NOITES_BLOQUEIO } from "../domain/bloqueios";
-import { chaveOcupacao, documentoDb, nomeTabela } from "./db";
+import { chaveOcupacao, documentoDb, ehConflitoDeTransacao, nomeTabela } from "./db";
 
 type ItemTransacao = NonNullable<TransactWriteCommandInput["TransactItems"]>[number];
 
@@ -72,20 +71,6 @@ export async function consultarOcupacoesDetalhadas(
   } while (chaveExclusiva !== undefined);
 
   return itens;
-}
-
-/**
- * Cancelamento de transação por motivo que a releitura resolve: uma condição
- * que falhou (alguém ocupou a noite) ou outra transação mexendo nos mesmos
- * itens. Qualquer outro motivo (permissão, validação) é bug e sobe.
- */
-function ehConflitoDeTransacao(erro: unknown): boolean {
-  if (!(erro instanceof TransactionCanceledException)) return false;
-  const motivos = erro.CancellationReasons ?? [];
-  return (
-    motivos.length > 0 &&
-    motivos.every((m) => m.Code === "None" || m.Code === "ConditionalCheckFailed" || m.Code === "TransactionConflict")
-  );
 }
 
 export type ResultadoEscrita = "OK" | "CONFLITO";

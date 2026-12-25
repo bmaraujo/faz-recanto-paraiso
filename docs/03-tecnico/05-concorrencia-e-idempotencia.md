@@ -183,6 +183,44 @@ situação que exige olho humano.
 
 ---
 
+## Promover a fila de espera
+
+Disparada **depois** da transação que libera noites (recusar, cancelar, expirar, desistir)
+e **depois** da que confirma (para encerrar). Nunca dentro delas: a fila não pode impedir
+uma liberação.
+
+```
+liberou noites N da casa C:
+  entradas = Query GSI1 PK=ESPERA#C, status AGUARDANDO, em ordem de chegada
+  para cada entrada cujas noites ⊆ livres agora:
+    1. TransactWriteItems (a mesma de "Criar solicitação", origem = FILA):
+         Put RESERVA, Put OCUPACAO (attribute_not_exists...) por noite
+         Update ESPERA#<id> SET status = PROMOVIDA, reservaId
+           ConditionExpression: status = :AGUARDANDO
+    2. se a transação falhar (noite tomada ou outra instância já promoveu):
+         relê e segue; a entrada continua AGUARDANDO
+    3. se passou: e-mail FILA_SUA_VEZ (fora da transação, com idempotência)
+    4. recalcula as noites livres e segue para a próxima entrada
+```
+
+Pontos que importam:
+
+- A condição em `ESPERA#<id>` (`status = AGUARDANDO`) impede promoção dupla se duas
+  liberações dispararam ao mesmo tempo.
+- A condição de `attribute_not_exists` nas noites impede dar a mesma data a duas entradas.
+- Com a cotação **recalculada na hora** (preço pode ter mudado desde que a pessoa entrou).
+- O `cron-diario` repete a varredura (idempotente) e cobre uma promoção que o processo
+  perdeu no meio.
+- **Implementado sem `cron-diario`:** a promoção roda de forma preguiçosa, por
+  `promoverFilaDaCasa`, quando uma reserva é cancelada, recusada ou cancelada pelo admin e
+  quando a pessoa da fila abre a própria página. A reserva promovida reaproveita o ULID e o
+  token da entrada. Se a entrada já não está `AGUARDANDO` ou se uma noite foi tomada, a
+  transação falha e a entrada segue como estava (testado com visitas simultâneas e com
+  cancelamento disputando noites com um pedido novo).
+
+**V1 (sem e-mail):** ao confirmar, `marcarFilaParaAvisar` faz `SET datasConfirmadasEm = if_not_exists(...)` com a mesma condição (`status = AGUARDANDO`) e a promoção ignora entradas marcadas; o encerramento só acontece quando o admin avisa (`DELETE`). Encerramento ao confirmar (com e-mail): `Update ESPERA#<id> SET status = ENCERRADA` com condição
+`status = AGUARDANDO`, e `FILA_ENCERRADA` idempotente por `emailsEnviados`.
+
 ## Importação iCal
 
 Cada `VEVENT` novo é gravado individualmente (não em transação — eventos são

@@ -23,6 +23,15 @@ O código define *quando* enviar e *quais variáveis existem*; o admin define *o
 | `PRE_CHECKIN` | D−3 do check-in, só se `CONFIRMADA` | Hóspede | Sim |
 | `POS_ESTADIA` | D+1 do check-out | Hóspede | Não |
 | `ALERTA_ADMIN` | Conflito de iCal, falha de sincronização, falha de envio | Admin | **Sim** |
+| `FILA_RECEBIDA` | O visitante entra na fila de espera | Hóspede | **Sim** |
+| `FILA_SUA_VEZ` | As datas foram liberadas e a pré-reserva dele foi criada | Hóspede | **Sim** |
+| `FILA_ENCERRADA` | As datas foram confirmadas para outra pessoa, o prazo acabou ou o admin removeu a entrada | Hóspede | Sim |
+| `NOVA_ENTRADA_FILA_ADMIN` | Alguém entra na fila | Admin | Sim |
+
+> **Fila de espera ([ADR-014](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)).** `FILA_RECEBIDA`
+> repete o aviso de que **não é uma reserva**. `FILA_SUA_VEZ` traz o prazo, o link de
+> acompanhamento e o WhatsApp, como `SOLICITACAO_RECEBIDA`. `FILA_ENCERRADA` oferece o
+> WhatsApp para outras datas.
 
 "Essencial" marca os e-mails cuja falha de envio precisa gerar alerta ao admin.
 
