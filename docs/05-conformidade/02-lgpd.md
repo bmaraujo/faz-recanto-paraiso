@@ -27,6 +27,8 @@
 | Observação livre | Atender a um pedido do próprio titular | Execução de contrato (V) | Não |
 | Valor combinado e recebido | Controle do proprietário | Legítimo interesse (IX) | Não |
 | Aceite dos termos (data/hora) | Comprovar o consentimento informado | Cumprimento de obrigação (II) | **Sim** |
+| Nome, e-mail e telefone da **fila de espera** e do **clique no WhatsApp** | Segurar as datas e avisar quem espera ([ADR-014](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)) | Procedimentos preliminares a contrato (V) | **Sim** (nos dois casos) |
+| Aceite do aviso "isto não é uma reserva" (data/hora) | Comprovar que a pessoa entendeu o que é a fila | Cumprimento de obrigação (II) | **Sim** (fila) |
 
 ### Do administrador
 E-mail e `sub` do Cognito, para autenticação e auditoria. Base legal: execução de
@@ -75,7 +77,7 @@ Explicitamente fora do escopo:
 
 ```
 COLETA
-  formulário do site (titular informa) ou backoffice (admin informa, reserva manual)
+  formulário do site, clique no WhatsApp ou entrada na fila (titular informa) ou backoffice (admin informa, reserva manual)
   → aceite dos termos registrado com data/hora
     │
     ▼
@@ -87,6 +89,7 @@ RETENÇÃO
   reserva ativa              → enquanto durar
   reserva CONCLUIDA          → 5 anos (prazo prescricional civil) [DEFINIR]
   solicitação EXPIRADA/RECUSADA → 90 dias (ttl)
+  entrada na fila (qualquer fim) → 90 dias após o vencimento (ttl)
   hash de antiabuso          → 7 dias (ttl)
   logs                       → 14 dias (já mascarados)
     │

@@ -8,6 +8,8 @@ export function LayoutAdmin({ caminho, children }: { caminho: string; children: 
   const emCasas = caminho === "/admin/casas" || caminho.startsWith("/admin/casas/");
 
   const emBloqueios = caminho === "/admin/bloqueios";
+  const emReservas = caminho === "/admin/reservas";
+  const emFila = caminho === "/admin/fila";
 
   return (
     <>
@@ -17,6 +19,12 @@ export function LayoutAdmin({ caminho, children }: { caminho: string; children: 
           <nav aria-label="Administração">
             <LinkAdmin para="/admin/casas" atual={emCasas}>
               Casas
+            </LinkAdmin>
+            <LinkAdmin para="/admin/reservas" atual={emReservas}>
+              Reservas
+            </LinkAdmin>
+            <LinkAdmin para="/admin/fila" atual={emFila}>
+              Fila
             </LinkAdmin>
             <LinkAdmin para="/admin/bloqueios" atual={emBloqueios}>
               Bloqueios

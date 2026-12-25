@@ -10,7 +10,8 @@
 - Simulador de preço (estimativa) por casa, datas e número de hóspedes.
 - Formulário de solicitação de reserva, que segura as datas por um prazo.
 - Página de acompanhamento da solicitação, acessada por link com token.
-- Contato direto por WhatsApp e e-mail.
+- Contato direto por WhatsApp e e-mail. Com datas escolhidas, o clique no WhatsApp **segura as datas** (pré-reserva de 48 h).
+- Calendário com três estados (livre, reservado, ocupado) e **fila de espera** para datas "reservadas", com aviso por e-mail.
 - Páginas legais: regras da casa, política de cancelamento, privacidade (LGPD), termos, FAQ.
 - SEO: metatags, Open Graph, `sitemap.xml`, `robots.txt`, JSON-LD.
 - Export de calendário iCal por casa, para importar em Airbnb/Booking.
@@ -25,6 +26,7 @@
 - Agenda consolidada: visão mensal de todas as casas com reservas, bloqueios e
   eventos externos diferenciados por cor.
 - Fila de solicitações pendentes com prazo restante visível.
+- Fila de espera por data: ver quem espera, remover entradas, saber o que acontece ao confirmar ou recusar.
 - Confirmar, recusar, cancelar e estender o prazo de uma reserva.
 - Registrar manualmente o pagamento recebido fora do site (valor, método, observação).
 - Criar reserva manual (fechada por WhatsApp ou por outro canal).

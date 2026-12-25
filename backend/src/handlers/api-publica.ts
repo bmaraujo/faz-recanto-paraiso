@@ -25,7 +25,7 @@ import { formatarInstanteIso, hojeEmSaoPaulo } from "../domain/datas";
 import { projetarConfigGeralPublica } from "../domain/configGeral";
 import {
   ehErroConsultaDisponibilidade,
-  listarNoitesOcupadas,
+  classificarNoites,
   noitesOcupadasEm,
   validarIntervaloConsulta,
   verificarDisponibilidade,
@@ -46,6 +46,20 @@ import {
 } from "../lib/db";
 import { decodificarCorpo, respostaErro, respostaJson } from "../lib/http";
 import { renderizarMarkdownSeguro } from "../lib/markdown";
+import {
+  ROTA_FILA,
+  ROTA_FILA_CANCELAR,
+  cancelarEntradaHandler,
+  entrarNaFilaHandler,
+  obterEntradaHandler,
+} from "./publica-fila";
+import {
+  ROTA_SOLICITACAO,
+  ROTA_SOLICITACAO_CANCELAR,
+  cancelarSolicitacaoHandler,
+  criarSolicitacaoHandler,
+  obterSolicitacaoHandler,
+} from "./publica-solicitacoes";
 
 const ROTA_DISPONIBILIDADE = /^\/api\/casas\/([^/]+)\/disponibilidade$/;
 const ROTA_CASA_POR_SLUG = /^\/api\/casas\/([^/]+)$/;
@@ -87,6 +101,34 @@ export async function handler(
 
   if (metodo === "GET" && caminho === "/api/config-publica") {
     return respostaConfigPublica();
+  }
+
+  if (metodo === "POST" && caminho === "/api/solicitacoes") {
+    return criarSolicitacaoHandler(evento);
+  }
+
+  if (metodo === "POST" && caminho === "/api/fila") {
+    return entrarNaFilaHandler(evento);
+  }
+
+  const cancelarFilaMatch = metodo === "POST" ? ROTA_FILA_CANCELAR.exec(caminho) : null;
+  if (cancelarFilaMatch !== null) {
+    return cancelarEntradaHandler(cancelarFilaMatch[1] as string, evento);
+  }
+
+  const filaMatch = metodo === "GET" ? ROTA_FILA.exec(caminho) : null;
+  if (filaMatch !== null) {
+    return obterEntradaHandler(filaMatch[1] as string, evento);
+  }
+
+  const cancelarMatch = metodo === "POST" ? ROTA_SOLICITACAO_CANCELAR.exec(caminho) : null;
+  if (cancelarMatch !== null) {
+    return cancelarSolicitacaoHandler(cancelarMatch[1] as string, evento);
+  }
+
+  const solicitacaoMatch = metodo === "GET" ? ROTA_SOLICITACAO.exec(caminho) : null;
+  if (solicitacaoMatch !== null) {
+    return obterSolicitacaoHandler(solicitacaoMatch[1] as string, evento);
   }
 
   return respostaErro(404, "NAO_ENCONTRADO", "Rota não encontrada.");
@@ -142,11 +184,16 @@ async function respostaDisponibilidade(
   const { de, ate } = intervalo;
   const agora = new Date();
   const ocupacoes = await consultarOcupacoes(casaId, de, ate);
-  const noitesOcupadas = listarNoitesOcupadas(paraOcupacoesNoite(ocupacoes), agora);
+  // Três estados (ADR-014): ocupada (firme) e reservada (pré-reserva dentro do prazo);
+  // o que não está em nenhuma lista está livre. Nenhuma das duas revela quem ou até quando.
+  const { ocupadas: noitesOcupadas, reservadas: noitesReservadas } = classificarNoites(
+    paraOcupacoesNoite(ocupacoes),
+    agora,
+  );
 
   return respostaJson(
     200,
-    { casaId, de, ate, noitesOcupadas, geradoEm: formatarInstanteIso(agora) },
+    { casaId, de, ate, noitesOcupadas, noitesReservadas, geradoEm: formatarInstanteIso(agora) },
     { "cache-control": "public, max-age=60" },
   );
 }

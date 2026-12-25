@@ -175,7 +175,7 @@ describe("GET /api/casas/{casaId}/disponibilidade", () => {
     });
   });
 
-  it("devolve as noites ocupadas, excluindo pendência vencida (R4)", async () => {
+  it("separa ocupadas e reservadas, excluindo pendência vencida (R4, ADR-014)", async () => {
     obterStatusCasa.mockResolvedValue("ATIVA");
     consultarOcupacoes.mockResolvedValue([
       { SK: "NOITE#2026-11-20" },
@@ -190,20 +190,21 @@ describe("GET /api/casas/{casaId}/disponibilidade", () => {
       casaId: CASA_ID,
       de: "2026-11-01",
       ate: "2026-11-30",
-      noitesOcupadas: ["2026-11-20", "2026-11-21"],
+      noitesOcupadas: ["2026-11-20"],
+      noitesReservadas: ["2026-11-21"],
       geradoEm: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-03:00$/) as unknown as string,
     });
     expect(consultarOcupacoes).toHaveBeenCalledWith(CASA_ID, "2026-11-01", "2026-11-30");
   });
 
-  it("não devolve nenhum campo além dos cinco do contrato (R11/RN4)", async () => {
+  it("não devolve nenhum campo além dos seis do contrato (R11/RN4)", async () => {
     obterStatusCasa.mockResolvedValue("ATIVA");
     consultarOcupacoes.mockResolvedValue([]);
 
     const resposta = await handler(evento(CASA_ID, { de: "2026-11-01", ate: "2026-11-30" }));
     const corpo = JSON.parse(resposta.body as string) as Record<string, unknown>;
 
-    expect(Object.keys(corpo).sort()).toEqual(["ate", "casaId", "de", "geradoEm", "noitesOcupadas"]);
+    expect(Object.keys(corpo).sort()).toEqual(["ate", "casaId", "de", "geradoEm", "noitesOcupadas", "noitesReservadas"]);
   });
 
   it("responde com Cache-Control: public, max-age=60 (contrato técnico do UC-P02)", async () => {

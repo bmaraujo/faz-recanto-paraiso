@@ -66,6 +66,17 @@ Iguais às da [API pública](./03-api-publica.md), mais:
 | POST | `/api/admin/reservas/{reservaId}/pagamento` | [A10](../02-casos-de-uso/admin/UC-A10-registrar-pagamento.md) |
 | POST | `/api/admin/reservas/{reservaId}/reenviar-email` | A06 |
 
+### Fila de espera
+| Método | Rota | UC |
+|---|---|---|
+| GET | `/api/admin/fila?casaId=&status=` | [A17](../02-casos-de-uso/admin/UC-A17-gerenciar-fila-de-espera.md) |
+| DELETE | `/api/admin/fila/{esperaId}` | A17 |
+
+`GET` devolve, por entrada: `esperaId`, `casaId`, `casaNome`, `checkin`, `checkout`,
+`hospedes`, `hospede` (nome, e-mail, telefone), `status`, `posicao`, `criadoEm`. `DELETE` é
+idempotente e aceita `{ "enviarEmail": false }`. O detalhe de uma reserva `SOLICITADA`
+(`GET /api/admin/reservas/{reservaId}`) ganha `fila: [...]` com as entradas das mesmas noites.
+
 ### Templates de e-mail
 | Método | Rota | UC |
 |---|---|---|
@@ -168,11 +179,17 @@ banco; aceitável no volume previsto).
 Paginação por `cursor` opaco (o `LastEvaluatedKey` do DynamoDB codificado em base64url).
 Nunca exponha o `LastEvaluatedKey` cru — ele revela a estrutura das chaves.
 
+> **V1 (implementado):** a rota devolve **todas** as reservas do filtro numa resposta, sem
+> `cursor` (o `ttl` apaga o histórico e o volume de uma fazenda é pequeno). Resposta:
+> `{ "reservas": [...] }`, ordenada por check-in. Nunca traz `tokenAcessoHash`, chaves nem `ttl`.
+> Quando o volume pedir, o `cursor` entra sem mudar o formato dos itens.
+
 ### `GET /api/admin/reservas/{reservaId}`
 
 A reserva completa, incluindo o que o público nunca vê: `pagamento`, `motivoInterno`,
-`historico`, `historicoEnvios`, `emailsEnviados`, `tokenAcesso` (para o admin poder
-reenviar o link), e o bloco de cancelamento calculado:
+`historico`, `historicoEnvios`, `emailsEnviados`, ~~`tokenAcesso`~~ (**não existe**: o servidor
+guarda só o hash do token, então o link não pode ser reenviado; sem e-mail na V1 também não há
+a quem reenviar), e o bloco de cancelamento calculado:
 
 ```json
 {

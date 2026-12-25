@@ -45,6 +45,11 @@ export interface Selecao {
 export interface ContextoDoCalendario {
   /** Noites ocupadas já carregadas (um `Set`: consulta O(1) por célula, armadilha 2). */
   ocupadas: ReadonlySet<DataISO>;
+  /**
+   * Noites com pré-reserva ainda dentro do prazo (ADR-014). Não impedem o clique: quem
+   * escolhe datas assim entra na fila de espera em vez de reservar.
+   */
+  reservadas: ReadonlySet<DataISO>;
   janela: JanelaDeReserva;
   /** Última data cuja disponibilidade já se conhece; depois dela, nada é selecionável. */
   carregadoAte: DataISO | undefined;
@@ -80,15 +85,17 @@ export function gerarSemanas(primeiroDia: DataISO): (DataISO | null)[][] {
 // Estado de cada dia
 // ---------------------------------------------------------------------------
 
-export type EstadoDoDia = "FORA_DA_JANELA" | "OCUPADO" | "LIVRE";
+export type EstadoDoDia = "FORA_DA_JANELA" | "OCUPADO" | "RESERVADO" | "LIVRE";
 
 /** "Estado" aqui é sobre a NOITE que começa naquele dia. */
 export function estadoDoDia(data: DataISO, contexto: ContextoDoCalendario): EstadoDoDia {
-  const { janela, ocupadas } = contexto;
+  const { janela, ocupadas, reservadas } = contexto;
   if (compararDatas(data, janela.primeiroCheckin) < 0 || compararDatas(data, janela.ultimoCheckin) > 0) {
     return "FORA_DA_JANELA";
   }
-  return ocupadas.has(data) ? "OCUPADO" : "LIVRE";
+  // Ocupado vence reservado: se o dado vier nas duas listas, o lado seguro é "ocupado".
+  if (ocupadas.has(data)) return "OCUPADO";
+  return reservadas.has(data) ? "RESERVADO" : "LIVRE";
 }
 
 /**
@@ -99,7 +106,7 @@ export function estadoDoDia(data: DataISO, contexto: ContextoDoCalendario): Esta
 export function ehDiaDeSaida(data: DataISO, contexto: ContextoDoCalendario): boolean {
   return (
     estadoDoDia(data, contexto) === "LIVRE" &&
-    contexto.ocupadas.has(somarDias(data, -1))
+    (contexto.ocupadas.has(somarDias(data, -1)) || contexto.reservadas.has(somarDias(data, -1)))
   );
 }
 
@@ -120,13 +127,15 @@ export function podeClicar(data: DataISO, selecao: Selecao, contexto: ContextoDo
   if (!conhecido(data, contexto)) return false;
 
   const estado = estadoDoDia(data, contexto);
-  if (escolhendoEntrada(selecao)) return estado === "LIVRE";
+  // Noite reservada também recebe clique: é o caminho para a fila de espera.
+  const selecionavel = estado === "LIVRE" || estado === "RESERVADO";
+  if (escolhendoEntrada(selecao)) return selecionavel;
 
   // Escolhendo a saída: qualquer dia depois do check-in serve (inclusive um com noite
   // ocupada, que vira a saída — RN6; e um intervalo com noite ocupada no meio é
   // recusado com aviso no clique). Antes ou no próprio check-in: só para recomeçar.
   const checkin = selecao.checkin as DataISO;
-  return compararDatas(data, checkin) > 0 || estado === "LIVRE";
+  return compararDatas(data, checkin) > 0 || selecionavel;
 }
 
 // ---------------------------------------------------------------------------
@@ -155,6 +164,18 @@ export function resolverClique(selecao: Selecao, data: DataISO, contexto: Contex
   if (atravessaOcupada) return { selecao: {}, aviso: "OCUPADO_NO_PERIODO" };
 
   return { selecao: { checkin, checkout: data } };
+}
+
+/**
+ * O que a seleção completa significa: `RESERVAR` (tudo livre) ou `FILA` (alguma noite está
+ * reservada por outra pessoa). Uma seleção com noite ocupada nunca existe: `resolverClique`
+ * a recusa.
+ */
+export type ModoDaSelecao = "RESERVAR" | "FILA";
+
+export function modoDaSelecao(selecao: Selecao, contexto: ContextoDoCalendario): ModoDaSelecao | undefined {
+  if (selecao.checkin === undefined || selecao.checkout === undefined) return undefined;
+  return noitesDe(selecao.checkin, selecao.checkout).some((noite) => contexto.reservadas.has(noite)) ? "FILA" : "RESERVAR";
 }
 
 // ---------------------------------------------------------------------------
@@ -232,6 +253,12 @@ export function dataPorExtenso(data: DataISO): string {
 /** Rótulo de acessibilidade da célula: `"20 de novembro de 2026, indisponível"`. */
 export function rotuloDoDia(data: DataISO, estado: EstadoDoDia, selecionado: boolean): string {
   const situacao =
-    estado === "OCUPADO" ? "indisponível" : estado === "FORA_DA_JANELA" ? "fora do período de reservas" : "disponível";
+    estado === "OCUPADO"
+      ? "indisponível"
+      : estado === "RESERVADO"
+        ? "reservado, aguardando confirmação"
+        : estado === "FORA_DA_JANELA"
+          ? "fora do período de reservas"
+          : "disponível";
   return `${dataPorExtenso(data)}, ${situacao}${selecionado ? ", selecionado" : ""}`;
 }

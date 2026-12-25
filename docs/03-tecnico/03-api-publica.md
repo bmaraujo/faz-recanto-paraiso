@@ -144,16 +144,20 @@ temporada mesmo com diária menor, e sem o tipo o valor local divergiria do ofic
   "de": "2026-11-01",
   "ate": "2026-12-31",
   "noitesOcupadas": ["2026-11-20", "2026-11-21", "2026-11-22", "2026-12-24"],
+  "noitesReservadas": ["2026-12-30", "2026-12-31"],
   "geradoEm": "2026-10-11T18:04:00-03:00"
 }
 ```
 
-Regras:
+Regras ([ADR-014](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)):
 
-- Inclui ocupações `RESERVA` confirmadas, `RESERVA` pendentes **não vencidas**,
-  `BLOQUEIO` e `EXTERNO`.
+- `noitesOcupadas`: `RESERVA` **confirmada**, `BLOQUEIO` e `EXTERNO`.
+- `noitesReservadas`: `RESERVA` **pendente não vencida** (a pré-reserva). Aparece como
+  "reservado, aguardando confirmação" e permite entrar na [fila](#post-apifila).
+- Uma noite nunca está nas duas listas.
 - **Exclui** ocupações pendentes com `expiraEm < agora` — elas estão livres.
-- **Não revela o tipo.** Ocupado é ocupado.
+- **Não revela o tipo** de `noitesOcupadas` (reserva, bloqueio ou externo) nem o prazo
+  de `noitesReservadas`.
 - Sem nenhum dado pessoal.
 
 > A filtragem por `expiraEm` acontece na Lambda, após a `Query`. Com cache de 60 s,
@@ -202,6 +206,7 @@ A rota mais crítica da API pública. Ver [UC-P04](../02-casos-de-uso/publico/UC
   "nome": "Maria Silva",
   "email": "maria@exemplo.com",
   "telefone": "+5511999999999",
+  "canal": "SITE",
   "observacao": "Chegaremos por volta das 18h.",
   "aceiteTermos": true,
   "_hp": "",
@@ -214,6 +219,7 @@ A rota mais crítica da API pública. Ver [UC-P04](../02-casos-de-uso/publico/UC
 | `nome` | 3–100 chars, ao menos duas palavras, sem URL |
 | `email` | formato válido, até 150 chars, normalizado para minúsculas |
 | `telefone` | E.164 após normalização; aceita entrada formatada em pt-BR |
+| `canal` | `SITE` (formulário, padrão) ou `WHATSAPP` (clique em "Falar no WhatsApp" com datas). Em `WHATSAPP` a `observacao` não existe e o aceite é o da privacidade; a reserva nasce com `origem = WHATSAPP` e a resposta traz o `whatsappLink` com o `reservaId` (nunca o token) |
 | `observacao` | opcional, até 1.000 chars, sem HTML |
 | `aceiteTermos` | deve ser exatamente `true` |
 | `_hp` | honeypot: deve vir **vazio** |
@@ -288,6 +294,63 @@ Desistência do hóspede. Ver [UC-P06](../02-casos-de-uso/publico/UC-P06-cancela
 - Libera as noites na mesma transação.
 - Idempotente: se já estiver `CANCELADA`, responde `200` com o estado atual.
 - Dispara aviso ao admin.
+
+---
+
+## `POST /api/fila`
+
+Entra na fila de espera de datas "reservadas". Ver [UC-P09](../02-casos-de-uso/publico/UC-P09-entrar-na-fila-de-espera.md).
+
+```json
+{
+  "casaId": "01HQ...",
+  "checkin": "2026-12-30",
+  "checkout": "2027-01-02",
+  "hospedes": 6,
+  "nome": "Maria Silva",
+  "email": "maria@exemplo.com",
+  "telefone": "+5511999999999",
+  "aceiteAviso": true,
+  "aceitePrivacidade": true,
+  "_hp": "",
+  "_t": 8421
+}
+```
+
+As mesmas validações de `nome`, `email`, `telefone`, `_hp` e `_t` de `POST /api/solicitacoes`.
+`aceiteAviso` e `aceitePrivacidade` devem ser exatamente `true`.
+
+Resposta `201`:
+
+```json
+{
+  "esperaId": "01HQ...",
+  "tokenAcesso": "aG9yYS1k...",
+  "linkFila": "https://site/fila/01HQ...?t=aG9yYS1k...",
+  "posicao": 2,
+  "cotacao": { },
+  "whatsappLink": "https://wa.me/55...?text=..."
+}
+```
+
+O servidor só aceita se **nenhuma** noite estiver "ocupada" e **ao menos uma** estiver "reservada".
+
+| Erro | HTTP |
+|---|---|
+| `ENTRADA_INVALIDA` | 400 |
+| `DATAS_LIVRES` (todas livres: reserve de verdade) | 409 |
+| `DATAS_INDISPONIVEIS` (alguma "ocupada") | 409 |
+| `JA_NA_FILA` (mesmo e-mail e período) | 409 |
+| `LIMITE_FILA` (3 por e-mail) / `FILA_CHEIA` (10 por casa) | 429 |
+
+## `GET /api/fila/{esperaId}?t=<tokenAcesso>`
+
+Estado da entrada (`AGUARDANDO`, `PROMOVIDA`, ...), posição e, se `PROMOVIDA`, o
+`linkAcompanhamento` da reserva criada. Sem dado de outras pessoas.
+
+## `POST /api/fila/{esperaId}/cancelar?t=<tokenAcesso>`
+
+Sai da fila. Idempotente. Não envia e-mail.
 
 ---
 

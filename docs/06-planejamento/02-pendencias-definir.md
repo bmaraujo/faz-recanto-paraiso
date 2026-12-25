@@ -41,6 +41,14 @@ A coluna **Bloqueia** diz a partir de qual fase o item se torna impedimento.
 
 ---
 
+## Fila de espera depende do e-mail
+
+O aviso automático da [fila de espera](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)
+é por e-mail (decisão do proprietário). Sem domínio e sem saída do sandbox do SES (itens 1–3
+abaixo) a fila pode ser construída e testada, **mas não lançada com hóspedes reais**. Os pontos
+**assumidos** do ADR-014 (promoção automática, limites 3 por e-mail e 10 por casa, vencimento
+12 h antes do check-in, encerrar a fila ao confirmar) aguardam confirmação do proprietário.
+
 ## Bloqueadores com prazo externo (resolver JÁ, na Fase 0)
 
 | # | Item | Por que é urgente | Bloqueia | Situação |

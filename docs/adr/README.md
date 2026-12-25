@@ -44,6 +44,7 @@ o gatilho evita tanto a mudança precipitada quanto a teimosia.
 | [011](./ADR-011-regiao-sa-east-1.md) | **Dados em `sa-east-1`, certificado em `us-east-1`** | Aceito |
 | [012](./ADR-012-site-consome-api-viva.md) | **O site consome a API viva no navegador** | Aceito |
 | [013](./ADR-013-deploy-por-release-com-oidc.md) | **Deploy por release, com OIDC e uma role por stage** | Aceito |
+| [014](./ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md) | **O clique no WhatsApp reserva as datas, e quem chega depois entra numa fila** | Aceito (substitui em parte o 010) |
 
 Em **negrito**, as decisões que **divergem** da especificação inicial
 (`../_referencia/especificacao-inicial-v0.md`).

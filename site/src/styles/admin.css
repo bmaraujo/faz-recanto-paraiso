@@ -646,3 +646,50 @@ textarea.campo__controle {
     grid-column: 1 / -1;
   }
 }
+
+/* Reservas e fila (UC-A06..A09, UC-A17) */
+.admin-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  margin: var(--espaco-3) 0;
+}
+.admin-cartao {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: var(--espaco-4);
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  list-style: none;
+}
+.admin-cartao p {
+  margin: 0;
+}
+.admin-cartao__topo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  align-items: center;
+}
+.admin-cartao__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+.etiqueta {
+  padding: 0.1rem 0.6rem;
+  border: 2px solid var(--cor-primaria);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.etiqueta--suave {
+  border-color: var(--cor-borda);
+  font-weight: 400;
+}
+.etiqueta--alerta {
+  border-color: var(--cor-acento);
+  background: var(--cor-acento);
+  color: var(--cor-sobre-acento);
+}

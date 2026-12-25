@@ -30,6 +30,7 @@ Tabela: `recanto-paraiso-<stage>` (`dev` / `prod`).
 | Versão de template | `TEMPLATE#<codigo>` | `V#<ISO datetime>` | — | — |
 | Configuração geral | `CONFIG` | `GERAL` | — | — |
 | Antiabuso por e-mail | `ANTIABUSO#<hashEmail>` | `META` | — | — |
+| Entrada na fila de espera | `ESPERA#<esperaId>` | `META` | `ESPERA#<casaId>` | `<criadoEm>#<esperaId>` |
 | Sincronização iCal | `ICAL#<casaId>#<canal>` | `META` | — | — |
 | Publicação | `PUBLICACAO` | `ATUAL` | — | — |
 
@@ -194,7 +195,7 @@ GSI1SK = <checkin>#<reservaId>          ex.: "2026-11-20#01HQ..."
 | `reservaId` | string (ULID) | |
 | `casaId`, `casaNome` | string | `casaNome` denormalizado para listar sem N+1 |
 | `status` | enum | ver [ciclo de vida](../01-negocio/03-ciclo-de-vida-da-reserva.md) |
-| `origem` | `SITE \| MANUAL` | |
+| `origem` | `SITE \| WHATSAPP \| FILA \| MANUAL` | `WHATSAPP`: criada pelo clique no WhatsApp ([UC-P07](../02-casos-de-uso/publico/UC-P07-contato-direto.md)); `FILA`: promovida da fila ([UC-P09](../02-casos-de-uso/publico/UC-P09-entrar-na-fila-de-espera.md)) |
 | `checkin`, `checkout` | string | `YYYY-MM-DD` |
 | `noites` | string[] | datas ocupadas, `[checkin, checkout)` |
 | `hospedes` | number | |
@@ -325,7 +326,7 @@ Campos expostos publicamente em `GET /api/config-publica`: `nomeFazenda`, `whats
 ```
 PK = ANTIABUSO#<sha256(email normalizado)>
 SK = META
-atributos: pendentes (number), ultimaEm (ISO), ttl (epoch, 7 dias)
+atributos: pendentes (number), fila (number), ate (ISO), ultimaEm (ISO), ttl (epoch, 7 dias)
 ```
 
 Guarda o **hash** do e-mail, não o e-mail: cumpre a finalidade (contar) sem criar mais
@@ -334,6 +335,12 @@ um lugar com dado pessoal. Normalização antes do hash: `trim` + minúsculas.
 `pendentes` é incrementado na transação de criação da solicitação com
 `ConditionExpression: attribute_not_exists(pendentes) OR pendentes < :max`,
 e decrementado quando a reserva sai de `SOLICITADA`.
+
+`ate` é até quando as pendências deste e-mail podem estar valendo (o `expiraEm` da última
+criada). **Enquanto não existir o `cron-diario`**, é ele que impede o contador de travar: ao
+bater no limite, se `ate` já passou, todas as pendências venceram, o item é apagado e a
+criação tenta de novo (`zerarContadorVencido`). `fila` é o contador de entradas ativas na fila
+(UC-P09), no mesmo item.
 
 > O decremento pode se perder se um processo morrer no meio. Por isso há o `ttl` de
 > 7 dias e um conserto no `cron-diario`: recontar `pendentes` a partir das reservas
@@ -372,6 +379,34 @@ Ver [09 — Publicação de conteúdo](./09-publicacao-de-conteudo.md).
 
 ---
 
+## 11. Entrada na fila de espera
+
+```
+PK = ESPERA#<esperaId>          SK = META
+GSI1PK = ESPERA#<casaId>        GSI1SK = <criadoEm>#<esperaId>     (ordem de chegada)
+```
+
+| Atributo | Tipo | Observações |
+|---|---|---|
+| `esperaId` | string (ULID) | |
+| `casaId`, `casaNome` | string | |
+| `status` | enum | `AGUARDANDO \| PROMOVIDA \| ENCERRADA \| EXPIRADA \| CANCELADA` |
+| `checkin`, `checkout`, `noites` | string, string, string[] | mesma convenção da reserva: `[checkin, checkout)` |
+| `hospedes` | number | |
+| `hospede` | object | `{ nome, email, telefone }` |
+| `tokenAcessoHash` | string | SHA-256 do token (32 bytes base64url); o token em si nunca é guardado. Permite **sair** da fila e, se promovida, abrir a reserva |
+| `datasConfirmadasEm` | ISO datetime? | V1: quando o admin confirmou as datas para outra pessoa; a entrada segue `AGUARDANDO`, "para avisar", e não é promovida |
+| `reservaId` | string | preenchido quando `PROMOVIDA`; é **igual ao `esperaId`** (a reserva nasce com o mesmo ULID e o mesmo token) |
+| ~~`canalEntrada`~~, ~~`aceiteAvisoEm`~~, ~~`emailsEnviados`~~ | — | **ainda não implementados** (a V1 não envia e-mail; o aceite é exigido no corpo e não guardado) |
+| `expiraEm` | ISO datetime | check-in − 12 h |
+| `criadoEm`, `atualizadoEm` | ISO datetime | |
+| `ttl` | number | `expiraEm + 90 dias` |
+
+**Não cria `OCUPACAO#`.** Ver [R13](../01-negocio/01-regras-de-disponibilidade.md). O antiabuso usa um contador
+`fila` no item `ANTIABUSO#<hashEmail>` (limite 3), como o de `pendentes`.
+
+---
+
 ## Padrões de acesso (resumo)
 
 | # | Necessidade | Operação | Custo |
@@ -388,6 +423,8 @@ Ver [09 — Publicação de conteúdo](./09-publicacao-de-conteudo.md).
 | 10 | Template vigente | `GetItem TEMPLATE#<codigo>` | 1 get |
 | 11 | Configuração geral | `GetItem CONFIG/GERAL` + cache em memória | 1 get |
 | 12 | Relatório do mês | consulta #7 + #4 por casa | poucas queries |
+| 13 | Fila de uma casa, em ordem de chegada | `Query GSI1 PK=ESPERA#<casaId>` (+ filtro por status) | 1 query |
+| 14 | Entrada por id | `GetItem ESPERA#<id>` | 1 get |
 
 **Nenhum padrão de acesso exige `Scan`.** Se um requisito novo parecer exigir Scan,
 é sinal de que falta um item de índice — pare e reveja o modelo.

@@ -50,6 +50,8 @@ versão — o admin cria uma nova reserva.
 | De | Para | Gatilho | Quem | UC |
 |---|---|---|---|---|
 | — | `SOLICITADA` | formulário do site | Hóspede | [UC-P04](../02-casos-de-uso/publico/UC-P04-solicitar-reserva.md) |
+| — | `SOLICITADA` | clique em "Falar no WhatsApp" com datas (`origem = WHATSAPP`) | Hóspede | [UC-P07](../02-casos-de-uso/publico/UC-P07-contato-direto.md) |
+| — | `SOLICITADA` | vez na fila de espera (`origem = FILA`) | Sistema | [UC-P09](../02-casos-de-uso/publico/UC-P09-entrar-na-fila-de-espera.md) |
 | — | `CONFIRMADA` | reserva manual | Admin | [UC-A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md) |
 | `SOLICITADA` | `CONFIRMADA` | confirmar | Admin | [UC-A07](../02-casos-de-uso/admin/UC-A07-confirmar-reserva.md) |
 | `SOLICITADA` | `RECUSADA` | recusar | Admin | [UC-A08](../02-casos-de-uso/admin/UC-A08-recusar-ou-cancelar-reserva.md) |
@@ -94,6 +96,22 @@ Portanto:
    confirmação será reenviado automaticamente — houve falha no envio agora."*
 
 Isso vale para toda transição: **o estado é a verdade, o e-mail é consequência**.
+
+## Fila de espera — o efeito sobre outras pessoas
+
+A fila ([ADR-014](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)) **não é um estado
+de reserva**: é um registro à parte (`ESPERA`) de quem quer datas que estão "reservadas".
+Ela reage às transições acima:
+
+| Transição da reserva | Efeito na fila das mesmas noites |
+|---|---|
+| → `CONFIRMADA` | Entradas `AGUARDANDO` viram `ENCERRADA` e recebem `FILA_ENCERRADA`. **V1 (sem e-mail):** ficam `AGUARDANDO` marcadas "precisa avisar" até o admin dizer que avisou |
+| → `RECUSADA`, `EXPIRADA`, `CANCELADA` (e desistência) | O primeiro da fila cujas noites estão **todas livres** é promovido: nasce uma `SOLICITADA` (`origem = FILA`, 48 h) e sai `FILA_SUA_VEZ` |
+| `SOLICITADA` → `SOLICITADA` (estender prazo) | Nenhum |
+
+Estados da entrada: `AGUARDANDO → PROMOVIDA | ENCERRADA | EXPIRADA | CANCELADA`.
+Promoção, encerramento e envio de e-mail são idempotentes e ficam **fora** da transação da
+reserva (como os demais e-mails).
 
 ## Situação de pagamento — um eixo separado
 

@@ -69,21 +69,37 @@ describe.each(["dev", "prod"] as const)("stage %s", (stage) => {
     });
   });
 
-  it("api-publica só lê o banco: Get/BatchGet/Query, nunca Scan nem escrita", () => {
+  it("api-publica lê com Get/BatchGet/Query e escreve só em RESERVA#, OCUPACAO#, ESPERA# e ANTIABUSO#; nunca Scan", () => {
     const politicas = Template.fromStack(backend).findResources("AWS::IAM::Policy");
     const [, politica] = Object.entries(politicas).find(([id]) =>
       id.startsWith("ApiPublicaServiceRoleDefaultPolicy"),
     ) ?? [];
-    const acoes = JSON.stringify(politica);
+    const declaracoes = (politica as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } })
+      .Properties.PolicyDocument.Statement;
+    const acoesDe = (d: Record<string, unknown>) => ([] as string[]).concat(d.Action as string | string[]);
+    const dynamo = declaracoes.filter((d) => acoesDe(d).some((a) => a.startsWith("dynamodb:")));
 
+    const leitura = dynamo.filter((d) => acoesDe(d).includes("dynamodb:GetItem"));
     // BatchGetItem: a listagem da vitrine lê os preços das casas numa ida só (UC-P01).
     // Sem esta ação a rota funciona em teste local e dá AccessDenied no ambiente real.
-    for (const permitida of ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query"]) {
-      expect(acoes, permitida).toContain(permitida);
-    }
-    for (const proibida of ["dynamodb:Scan", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:TransactWriteItems", "dynamodb:*"]) {
-      expect(acoes, proibida).not.toContain(proibida);
-    }
+    expect(leitura.flatMap(acoesDe).sort()).toEqual(["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:Query"]);
+    expect(leitura.every((d) => d.Condition === undefined)).toBe(true);
+
+    // Escrita: toda ação de escrita só vale com condição de chave por prefixo.
+    const escrita = dynamo.filter((d) => acoesDe(d).includes("dynamodb:TransactWriteItems"));
+    expect(escrita).toHaveLength(1);
+    expect(acoesDe(escrita[0] as Record<string, unknown>).sort()).toEqual([
+      "dynamodb:DeleteItem",
+      "dynamodb:PutItem",
+      "dynamodb:TransactWriteItems",
+      "dynamodb:UpdateItem",
+    ]);
+    expect(escrita[0]?.Condition).toEqual({
+      "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["RESERVA#*", "OCUPACAO#*", "ESPERA#*", "ANTIABUSO#*"] },
+    });
+
+    const tudo = JSON.stringify(politica);
+    for (const proibida of ["dynamodb:Scan", "dynamodb:*"]) expect(tudo, proibida).not.toContain(proibida);
   });
 
   it("a permissão de S3 da api-admin é restrita ao prefixo midia/casas/*, nunca o bucket inteiro", () => {

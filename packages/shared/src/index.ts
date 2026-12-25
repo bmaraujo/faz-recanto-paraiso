@@ -3,6 +3,8 @@
 export * from "./dominio/datas";
 export * from "./dominio/precos";
 export * from "./dominio/disponibilidade";
+export * from "./dominio/contato";
+export * from "./dominio/whatsapp";
 export * from "./dominio/casas";
 export * from "./dominio/configGeral";
 export * from "./dominio/formato";
@@ -15,3 +17,5 @@ export * from "./schemas/cotacao";
 export * from "./schemas/disponibilidade";
 export * from "./schemas/casa";
 export * from "./schemas/bloqueio";
+export * from "./schemas/solicitacao";
+export * from "./schemas/reservaAdmin";

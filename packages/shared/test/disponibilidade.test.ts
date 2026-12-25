@@ -6,6 +6,8 @@ import {
   type OcupacaoNoite,
   MAX_MESES_CONSULTA_DISPONIBILIDADE,
   agruparNoitesContiguas,
+  classificarNoites,
+  dividirNoitesDaEstadia,
   ehErroConsultaDisponibilidade,
   listarNoitesOcupadas,
   noitesOcupadasEm,
@@ -324,5 +326,89 @@ describe("propriedades", () => {
         expect(listarNoitesOcupadas(ocupacoes, AGORA).includes(data)).toBe(!vencida);
       }),
     );
+  });
+});
+
+describe("classificarNoites (livre, reservada, ocupada — ADR-014)", () => {
+  const vence = (horas: number) => new Date(AGORA.getTime() + horas * 3_600_000).toISOString();
+
+  it("pendência válida é reservada; o resto que está ativo é ocupado", () => {
+    const resultado = classificarNoites(
+      [
+        { data: "2026-11-20" },
+        { data: "2026-11-21", pendente: true, expiraEm: vence(5) },
+        { data: "2026-11-22", pendente: false },
+      ],
+      AGORA,
+    );
+    expect(resultado).toEqual({ ocupadas: ["2026-11-20", "2026-11-22"], reservadas: ["2026-11-21"] });
+  });
+
+  it("pendência vencida não está em nenhuma lista (R4)", () => {
+    expect(classificarNoites([{ data: "2026-11-20", pendente: true, expiraEm: vence(-1) }], AGORA)).toEqual({
+      ocupadas: [],
+      reservadas: [],
+    });
+  });
+
+  it("pendência sem prazo (dado inconsistente) é tratada como ocupada, o lado seguro", () => {
+    expect(classificarNoites([{ data: "2026-11-20", pendente: true }], AGORA)).toEqual({
+      ocupadas: ["2026-11-20"],
+      reservadas: [],
+    });
+  });
+
+  it("se a mesma noite vier nas duas formas, vale ocupada", () => {
+    const resultado = classificarNoites(
+      [
+        { data: "2026-11-20", pendente: true, expiraEm: vence(5) },
+        { data: "2026-11-20" },
+      ],
+      AGORA,
+    );
+    expect(resultado).toEqual({ ocupadas: ["2026-11-20"], reservadas: [] });
+  });
+
+  it("ordena as duas listas", () => {
+    const resultado = classificarNoites(
+      [
+        { data: "2026-12-02", pendente: true, expiraEm: vence(5) },
+        { data: "2026-12-01", pendente: true, expiraEm: vence(5) },
+        { data: "2026-11-30" },
+        { data: "2026-11-28" },
+      ],
+      AGORA,
+    );
+    expect(resultado).toEqual({
+      ocupadas: ["2026-11-28", "2026-11-30"],
+      reservadas: ["2026-12-01", "2026-12-02"],
+    });
+  });
+
+  it("sem ocupações, tudo vazio", () => {
+    expect(classificarNoites([], AGORA)).toEqual({ ocupadas: [], reservadas: [] });
+  });
+});
+
+describe("dividirNoitesDaEstadia", () => {
+  const pendente = (data: string) => ({ data, pendente: true, expiraEm: new Date(AGORA.getTime() + 3_600_000).toISOString() });
+
+  it("separa as noites de [checkin, checkout) em livres, reservadas e ocupadas", () => {
+    const resultado = dividirNoitesDaEstadia(
+      [{ data: "2026-11-21" }, pendente("2026-11-22")],
+      AGORA,
+      "2026-11-20",
+      "2026-11-24",
+    );
+    expect(resultado).toEqual({
+      livres: ["2026-11-20", "2026-11-23"],
+      reservadas: ["2026-11-22"],
+      ocupadas: ["2026-11-21"],
+    });
+  });
+
+  it("o dia do check-out não conta (R6)", () => {
+    const resultado = dividirNoitesDaEstadia([{ data: "2026-11-23" }], AGORA, "2026-11-20", "2026-11-23");
+    expect(resultado).toEqual({ livres: ["2026-11-20", "2026-11-21", "2026-11-22"], reservadas: [], ocupadas: [] });
   });
 });

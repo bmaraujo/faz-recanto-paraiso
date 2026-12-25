@@ -109,6 +109,12 @@ Chalé Mirante   ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·
 > RN3 repete a regra R4 de disponibilidade: a verdade é `expiraEm` comparado ao agora.
 > Mostrar "faltam -3 horas" seria pior que mostrar "expirada".
 
+## Fila de espera
+
+A reserva pendente mostra **"Na fila: N pessoas"** e abre a lista
+([UC-A17](./UC-A17-gerenciar-fila-de-espera.md)). A agenda não desenha a fila como ocupação,
+só um selo na reserva pendente. Reservas com `origem = WHATSAPP` ou `FILA` mostram a origem.
+
 ## Contrato técnico
 
 Contratos completos em [04 — API admin](../../03-tecnico/04-api-admin.md):

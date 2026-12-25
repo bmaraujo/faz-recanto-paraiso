@@ -1,0 +1,18 @@
+---
+/**
+ * Acompanhamento por link com token (UC-P06/UC-P09). Fora do Google (noindex) e sem enviar o
+ * endereço completo, que carrega o token, como `Referer` para outro site.
+ */
+import Base from "../../layouts/Base.astro";
+import { AcompanharFila } from "../../components/publico/AcompanharFila";
+---
+
+<Base titulo="Fila de espera | Recanto Paraíso" descricao="Acompanhe sua posição na fila de espera.">
+  <Fragment slot="cabecalho">
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+  </Fragment>
+  <section class="secao conteudo">
+    <AcompanharFila client:only="preact" />
+  </section>
+</Base>

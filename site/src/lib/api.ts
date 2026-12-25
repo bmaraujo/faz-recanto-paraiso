@@ -27,7 +27,7 @@ export interface CorpoDeErro {
 export class ErroApi extends Error {
   readonly tipo: TipoErroApi;
   readonly status: number | undefined;
-  /** Só em erro de regra (422): a mensagem pronta para a tela. */
+  /** Só em erro de regra (400, 409, 422, 429): a mensagem pronta para a tela e o código. */
   readonly corpo: CorpoDeErro | undefined;
 
   constructor(tipo: TipoErroApi, status?: number, corpo?: CorpoDeErro) {
@@ -39,9 +39,13 @@ export class ErroApi extends Error {
   }
 }
 
+/** Status em que o servidor explica o motivo e a mensagem é para o usuário: dados inválidos,
+ * regra de negócio, datas tomadas e limite de pedidos. */
+const STATUS_DE_REGRA = new Set([400, 409, 422, 429]);
+
 function classificarStatus(status: number): TipoErroApi {
   if (status === 404) return "NAO_ENCONTRADO";
-  return status === 422 ? "REGRA" : "SERVIDOR";
+  return STATUS_DE_REGRA.has(status) ? "REGRA" : "SERVIDOR";
 }
 
 function ehCorpoDeErro(valor: unknown): valor is CorpoDeErro {
@@ -59,7 +63,7 @@ interface OpcoesDaChamada {
   timeoutMs?: number;
 }
 
-/** Só em erro 422 a mensagem do servidor é para o usuário; nos outros ela é interna. */
+/** Só nos erros de regra a mensagem do servidor é para o usuário; nos outros ela é interna. */
 async function lerCorpoDeErro(resposta: Response): Promise<CorpoDeErro | undefined> {
   try {
     const json: unknown = await resposta.json();
@@ -144,7 +148,10 @@ export interface Disponibilidade {
   casaId: string;
   de: string;
   ate: string;
+  /** Ocupadas de forma firme: reserva confirmada, bloqueio ou evento externo. */
   noitesOcupadas: string[];
+  /** Pré-reserva dentro do prazo (ADR-014). Opcional por compatibilidade com um servidor antigo. */
+  noitesReservadas?: string[];
 }
 
 export function obterDisponibilidade(casaId: string, de: string, ate: string): Promise<Disponibilidade> {
@@ -170,4 +177,114 @@ export interface PedidoDeCotacao {
 /** Nunca envia valor em dinheiro: o servidor recalcula tudo (UC-P03, armadilha 5). */
 export function cotar(pedido: PedidoDeCotacao): Promise<CotacaoDoServidor> {
   return pedirJson<CotacaoDoServidor>("/api/cotacao", { corpo: pedido, timeoutMs: TIMEOUT_COTACAO_MS });
+}
+
+// ---------------------------------------------------------------------------
+// Pedido pelo WhatsApp e fila de espera (UC-P04, UC-P06, UC-P07, UC-P09)
+// ---------------------------------------------------------------------------
+
+/** Escrita: espera um pouco mais que a leitura, mas nunca deixa a pessoa sem resposta. */
+const TIMEOUT_PEDIDO_MS = 12_000;
+
+export interface DadosDoPedido {
+  casaId: string;
+  checkin: string;
+  checkout: string;
+  hospedes: number;
+  nome: string;
+  email: string;
+  telefone: string;
+  /** Honeypot: um campo escondido que uma pessoa nunca preenche. */
+  _hp: string;
+  /** Milissegundos entre abrir e enviar o formulário. */
+  _t: number;
+}
+
+export interface SolicitacaoCriada {
+  reservaId: string;
+  codigo: string;
+  status: string;
+  expiraEm: string;
+  valores: Cotacao;
+  token: string;
+  /** Só no canal WhatsApp e se a fazenda tem número configurado. */
+  whatsappUrl?: string;
+}
+
+export function criarSolicitacao(
+  dados: DadosDoPedido & { canal: "SITE" | "WHATSAPP"; aceiteTermos: true },
+): Promise<SolicitacaoCriada> {
+  return pedirJson<SolicitacaoCriada>("/api/solicitacoes", { corpo: dados, timeoutMs: TIMEOUT_PEDIDO_MS });
+}
+
+export interface EntradaNaFilaCriada {
+  esperaId: string;
+  status: string;
+  checkin: string;
+  checkout: string;
+  expiraEm: string;
+  token: string;
+}
+
+export function entrarNaFila(
+  dados: DadosDoPedido & { aceiteAviso: true; aceitePrivacidade: true },
+): Promise<EntradaNaFilaCriada> {
+  return pedirJson<EntradaNaFilaCriada>("/api/fila", { corpo: dados, timeoutMs: TIMEOUT_PEDIDO_MS });
+}
+
+export interface SolicitacaoVista {
+  reservaId: string;
+  codigo: string;
+  status: "SOLICITADA" | "CONFIRMADA" | "RECUSADA" | "EXPIRADA" | "CANCELADA" | "CONCLUIDA";
+  casaNome: string;
+  checkin: string;
+  checkout: string;
+  hospedes: number;
+  valores: Cotacao;
+  expiraEm?: string;
+}
+
+/** O token vai na querystring (`?t=`), como o contrato pede; nunca em log nem em corpo de erro. */
+function comToken(caminho: string, token: string): string {
+  return `${caminho}?${new URLSearchParams({ t: token }).toString()}`;
+}
+
+export function consultarSolicitacao(id: string, token: string): Promise<SolicitacaoVista> {
+  return pedirJson<SolicitacaoVista>(comToken(`/api/solicitacoes/${encodeURIComponent(id)}`, token));
+}
+
+export function cancelarSolicitacao(id: string, token: string): Promise<SolicitacaoVista> {
+  return pedirJson<SolicitacaoVista>(comToken(`/api/solicitacoes/${encodeURIComponent(id)}/cancelar`, token), {
+    corpo: {},
+    timeoutMs: TIMEOUT_PEDIDO_MS,
+  });
+}
+
+export interface EntradaDaFilaVista {
+  esperaId: string;
+  status: "AGUARDANDO" | "PROMOVIDA" | "ENCERRADA" | "EXPIRADA" | "CANCELADA";
+  casaNome: string;
+  checkin: string;
+  checkout: string;
+  hospedes: number;
+  expiraEm: string;
+  /** Só enquanto aguarda. */
+  posicao?: number;
+  /** O admin confirmou estas datas para outra pessoa; a fila ainda não foi encerrada (sem e-mail na V1). */
+  datasConfirmadas?: boolean;
+  /** Só quando promovida: a reserva em que a entrada virou. */
+  reservaId?: string;
+  codigo?: string;
+  whatsappUrl?: string;
+}
+
+export function consultarFila(id: string, token: string): Promise<EntradaDaFilaVista> {
+  return pedirJson<EntradaDaFilaVista>(comToken(`/api/fila/${encodeURIComponent(id)}`, token));
+}
+
+export function sairDaFila(id: string, token: string): Promise<{ esperaId: string; status: string }> {
+  return pedirJson(comToken(`/api/fila/${encodeURIComponent(id)}/cancelar`, token), {
+    corpo: {},
+    timeoutMs: TIMEOUT_PEDIDO_MS,
+  });
 }

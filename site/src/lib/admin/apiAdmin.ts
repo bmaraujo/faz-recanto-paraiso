@@ -191,7 +191,57 @@ export interface NovoBloqueio {
   ignorarNoitesBloqueadas?: boolean;
 }
 
+// ---- Reservas e fila (UC-A06..A09, UC-A17) ----
+
+export type StatusDeReserva = "SOLICITADA" | "CONFIRMADA" | "RECUSADA" | "EXPIRADA" | "CANCELADA" | "CONCLUIDA";
+
+/** A reserva como o admin a vê: sem o hash do token e sem chaves internas. */
+export interface ReservaDoAdmin {
+  reservaId: string;
+  casaId: string;
+  casaNome: string;
+  status: StatusDeReserva;
+  origem: "SITE" | "WHATSAPP" | "FILA" | "MANUAL";
+  checkin: string;
+  checkout: string;
+  hospedes: number;
+  hospede: { nome: string; email: string; telefone: string };
+  observacaoHospede?: string;
+  valores: { totalCentavos: number; descontoCentavos: number };
+  expiraEm?: string;
+  motivoInterno?: string;
+  criadoEm: string;
+}
+
+export interface EntradaDaFilaDoAdmin {
+  esperaId: string;
+  casaId: string;
+  casaNome: string;
+  status: "AGUARDANDO" | "PROMOVIDA" | "ENCERRADA" | "EXPIRADA" | "CANCELADA";
+  checkin: string;
+  checkout: string;
+  hospedes: number;
+  hospede: { nome: string; email: string; telefone: string };
+  expiraEm: string;
+  criadoEm: string;
+  /** As datas foram confirmadas para outra pessoa e ninguém avisou esta ainda. */
+  precisaAvisar: boolean;
+}
+
+/** Sem e-mail nesta fase, o servidor avisa que o hóspede precisa ser avisado à mão. */
+export interface ResultadoDeAcaoNaReserva {
+  reserva: ReservaDoAdmin;
+  emailEnviado: boolean;
+  avisoEmail: string | null;
+  /** Só ao confirmar: quantas pessoas da fila o admin precisa avisar (elas NÃO foram removidas). */
+  filaParaAvisar?: number;
+}
+
 type Metodo = "GET" | "POST" | "PUT" | "DELETE";
+
+function caminhoDaReserva(reservaId: string): string {
+  return `/api/admin/reservas/${encodeURIComponent(reservaId)}`;
+}
 
 export class ClienteAdmin {
   constructor(
@@ -296,6 +346,44 @@ export class ClienteAdmin {
   /** Idempotente (RN9): remover de novo responde `200` com `noitesLiberadas: 0`. */
   async removerBloqueio(bloqueioId: string): Promise<{ bloqueioId: string; noitesLiberadas: number }> {
     return this.chamar("DELETE", `/api/admin/bloqueios/${encodeURIComponent(bloqueioId)}`);
+  }
+
+  async listarReservas(status: StatusDeReserva[] = []): Promise<ReservaDoAdmin[]> {
+    const consulta = status.length === 0 ? "" : `?${new URLSearchParams({ status: status.join(",") }).toString()}`;
+    const dados = await this.chamar<{ reservas?: unknown }>("GET", `/api/admin/reservas${consulta}`);
+    if (!Array.isArray(dados.reservas)) throw new ErroAdmin("SERVIDOR");
+    return dados.reservas as ReservaDoAdmin[];
+  }
+
+  /** `descontoCentavos` opcional; o servidor recusa desconto maior que as diárias (E8). */
+  async confirmarReserva(
+    reservaId: string,
+    entrada: { descontoCentavos?: number; observacaoInterna?: string },
+  ): Promise<ResultadoDeAcaoNaReserva> {
+    return this.chamar("POST", `${caminhoDaReserva(reservaId)}/confirmar`, entrada);
+  }
+
+  async recusarReserva(reservaId: string, motivo: string): Promise<ResultadoDeAcaoNaReserva> {
+    return this.chamar("POST", `${caminhoDaReserva(reservaId)}/recusar`, { motivo });
+  }
+
+  async cancelarReserva(reservaId: string, motivo: string, solicitadoPeloHospede: boolean): Promise<ResultadoDeAcaoNaReserva> {
+    return this.chamar("POST", `${caminhoDaReserva(reservaId)}/cancelar`, { motivo, solicitadoPeloHospede });
+  }
+
+  async estenderPrazo(reservaId: string, horasAdicionais: number): Promise<ResultadoDeAcaoNaReserva> {
+    return this.chamar("POST", `${caminhoDaReserva(reservaId)}/estender-prazo`, { horasAdicionais });
+  }
+
+  async listarFila(): Promise<EntradaDaFilaDoAdmin[]> {
+    const dados = await this.chamar<{ fila?: unknown }>("GET", "/api/admin/fila");
+    if (!Array.isArray(dados.fila)) throw new ErroAdmin("SERVIDOR");
+    return dados.fila as EntradaDaFilaDoAdmin[];
+  }
+
+  /** Idempotente: remover quem já saiu responde `200`. */
+  async removerDaFila(esperaId: string): Promise<void> {
+    await this.chamar<unknown>("DELETE", `/api/admin/fila/${encodeURIComponent(esperaId)}`);
   }
 
   private fotosDaResposta(dados: { fotos?: unknown }): Foto[] {

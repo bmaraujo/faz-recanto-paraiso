@@ -13,6 +13,7 @@ import { primeiraConsulta, proximaConsulta } from "./calendario";
 
 interface EstadoDaDisponibilidade {
   ocupadas: ReadonlySet<DataISO>;
+  reservadas: ReadonlySet<DataISO>;
   carregadoAte: DataISO | undefined;
   carregando: boolean;
   falhou: boolean;
@@ -20,19 +21,25 @@ interface EstadoDaDisponibilidade {
 
 export interface Disponibilidade {
   ocupadas: ReadonlySet<DataISO>;
+  reservadas: ReadonlySet<DataISO>;
   carregadoAte: DataISO | undefined;
   carregando: boolean;
   falhou: boolean;
   tentarNovamente: () => void;
+  /** Descarta o que foi carregado e busca de novo (as datas mudaram no servidor). */
+  recarregar: () => void;
 }
 
+const ESTADO_INICIAL: EstadoDaDisponibilidade = {
+  ocupadas: new Set(),
+  reservadas: new Set(),
+  carregadoAte: undefined,
+  carregando: true,
+  falhou: false,
+};
+
 export function useDisponibilidade(casaId: string, hoje: DataISO, precisaAte: DataISO): Disponibilidade {
-  const [estado, definirEstado] = useState<EstadoDaDisponibilidade>({
-    ocupadas: new Set(),
-    carregadoAte: undefined,
-    carregando: true,
-    falhou: false,
-  });
+  const [estado, definirEstado] = useState<EstadoDaDisponibilidade>(ESTADO_INICIAL);
   const [tentativa, definirTentativa] = useState(0);
 
   useEffect(() => {
@@ -49,6 +56,8 @@ export function useDisponibilidade(casaId: string, hoje: DataISO, precisaAte: Da
         if (!valido) return;
         definirEstado((atual) => ({
           ocupadas: new Set([...atual.ocupadas, ...resposta.noitesOcupadas]),
+          // Servidor antigo (sem o campo): tudo o que não veio como reservado é tratado como ocupado.
+          reservadas: new Set([...atual.reservadas, ...(resposta.noitesReservadas ?? [])]),
           carregadoAte: intervalo.ate,
           carregando: false,
           falhou: false,
@@ -66,5 +75,12 @@ export function useDisponibilidade(casaId: string, hoje: DataISO, precisaAte: Da
     // Depois de uma falha nada muda: só `tentativa` (o botão) dispara de novo.
   }, [casaId, hoje, precisaAte, estado.carregadoAte, tentativa]);
 
-  return { ...estado, tentarNovamente: () => definirTentativa((n) => n + 1) };
+  return {
+    ...estado,
+    tentarNovamente: () => definirTentativa((n) => n + 1),
+    recarregar: () => {
+      definirEstado(ESTADO_INICIAL);
+      definirTentativa((n) => n + 1);
+    },
+  };
 }

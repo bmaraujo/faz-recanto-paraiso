@@ -91,6 +91,64 @@ export function listarNoitesOcupadas(
   return [...noitesOcupadasEm(ocupacoes, agora)].sort(compararDatas);
 }
 
+/**
+ * O que o calendário público mostra de cada noite (ADR-014, regra R11): **ocupada**
+ * (reserva confirmada, bloqueio ou evento externo) ou **reservada** (pré-reserva ainda
+ * dentro do prazo). A diferença é só "pendente ou não": o tipo, o dono e o prazo
+ * continuam fora da resposta.
+ *
+ * Uma noite nunca está nas duas listas, e pendência vencida não está em nenhuma (R4).
+ * `listarNoitesOcupadas` segue existindo para quem precisa de "indisponível por
+ * qualquer motivo" (cotação, criação da solicitação).
+ */
+export interface NoitesPorEstado {
+  ocupadas: DataISO[];
+  reservadas: DataISO[];
+}
+
+export function classificarNoites(ocupacoes: OcupacaoNoite[], agora: Date): NoitesPorEstado {
+  const ocupadas = new Set<DataISO>();
+  const reservadas = new Set<DataISO>();
+
+  for (const ocupacao of ocupacoes) {
+    if (!ocupacaoEstaAtiva(ocupacao, agora)) continue;
+    // `ocupacaoEstaAtiva` já tratou o dado inconsistente (pendente sem prazo = ativa e firme).
+    if (ocupacao.pendente === true && ocupacao.expiraEm !== undefined) reservadas.add(ocupacao.data);
+    else ocupadas.add(ocupacao.data);
+  }
+
+  // Se o mesmo dia aparecer nas duas formas (dado corrompido), o lado seguro é "ocupada".
+  for (const data of ocupadas) reservadas.delete(data);
+
+  return {
+    ocupadas: [...ocupadas].sort(compararDatas),
+    reservadas: [...reservadas].sort(compararDatas),
+  };
+}
+
+/**
+ * Como `noitesDe(checkin, checkout)` se divide para uma tentativa de reserva ou de
+ * entrada na fila (UC-P09): livres, reservadas e ocupadas. A fila só vale quando não há
+ * nenhuma ocupada e há ao menos uma reservada.
+ */
+export function dividirNoitesDaEstadia(
+  ocupacoes: OcupacaoNoite[],
+  agora: Date,
+  checkin: DataISO,
+  checkout: DataISO,
+): { livres: DataISO[]; reservadas: DataISO[]; ocupadas: DataISO[] } {
+  const estado = classificarNoites(ocupacoes, agora);
+  const ocupadas = new Set(estado.ocupadas);
+  const reservadas = new Set(estado.reservadas);
+  const noites = noitesDe(checkin, checkout);
+
+  return {
+    livres: noites.filter((noite) => !ocupadas.has(noite) && !reservadas.has(noite)),
+    reservadas: noites.filter((noite) => reservadas.has(noite)),
+    ocupadas: noites.filter((noite) => ocupadas.has(noite)),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Disponibilidade de uma estadia
 // ---------------------------------------------------------------------------
