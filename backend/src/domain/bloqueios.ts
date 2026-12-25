@@ -7,6 +7,7 @@
  * nem de evento externo; o admin tem de cancelar a reserva antes.
  */
 import {
+  MAX_NOITES_BLOQUEIO,
   compararDatas,
   diferencaEmDias,
   noitesDePeriodoInclusivo,
@@ -15,8 +16,7 @@ import {
   type TipoOcupacao,
 } from "@recanto/shared";
 
-/** RN3: 1 item do bloqueio + 60 noites = 61, dentro dos 100 de uma transação. */
-export const MAX_NOITES_BLOQUEIO = 60;
+export { MAX_NOITES_BLOQUEIO };
 
 /** Janela máxima de `GET /api/admin/bloqueios`. */
 export const MAX_MESES_LISTAGEM_BLOQUEIOS = 13;

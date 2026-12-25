@@ -105,9 +105,13 @@ por fora.
   "casaId": "01HQ...",
   "inicio": "2026-12-10",
   "fim": "2026-12-15",
-  "motivo": "Manutenção da bomba d'água"
+  "motivo": "Manutenção da bomba d'água",
+  "ignorarNoitesBloqueadas": false
 }
 ```
+
+`ignorarNoitesBloqueadas` é opcional (padrão `false`). Com `true`, as noites **já bloqueadas**
+são ignoradas e só as livres são criadas (A6); reserva e evento externo continuam dando `409`.
 
 Resposta `201`:
 
@@ -121,6 +125,8 @@ Resposta `201`:
   "totalNoites": 6,
   "motivo": "Manutenção da bomba d'água",
   "noitesIgnoradas": [],
+  "avisos": [],
+  "criadoPor": "<sub do admin>",
   "criadoEm": "2026-10-11T18:04:00-03:00"
 }
 ```
@@ -143,8 +149,11 @@ Resposta `201`:
 
 ### `GET /api/admin/bloqueios?casaId=&de=&ate=`
 
-Lista com `bloqueioId`, casa, datas, total de noites, motivo, autor e data de criação.
-Intervalo máximo: 13 meses.
+Resposta `200`: `{ "bloqueios": [ { bloqueioId, casaId, casaNome, inicio, fim, totalNoites, motivo,
+criadoPor, criadoEm } ] }`, ordenada por data de início e, em empate, pelo nome da casa. Todos os
+parâmetros são opcionais: sem `casaId` lista todas as casas; sem datas, vai de hoje a 13 meses.
+Intervalo máximo: 13 meses. Traz os bloqueios que **tocam** o intervalo (um bloqueio em andamento
+aparece).
 
 ### `DELETE /api/admin/bloqueios/{bloqueioId}`
 
@@ -281,8 +290,8 @@ Novo bloqueio
 - [ ] Noite que mudou de dono não é apagada na remoção.
 - [ ] Nenhum e-mail é enviado.
 - [ ] As datas bloqueadas aparecem indisponíveis no site e no `.ics`.
-- [ ] A tela mostra a contagem e a lista de noites antes de confirmar.
-- [ ] Erro preserva os dados do formulário.
+- [x] A tela mostra a contagem e a lista de noites antes de confirmar.
+- [x] Erro preserva os dados do formulário.
 
 ## Casos de teste
 
@@ -309,3 +318,18 @@ Novo bloqueio
 | 19 | Bloqueio no passado | `201` + aviso |
 | 20 | Nenhum e-mail após criar/remover | Confirmado |
 | 21 | Invariantes após criar e remover | I1 e I3 válidas |
+
+## Como a tela foi implementada (e onde difere do desenho acima)
+
+Detalhes técnicos em [11 — Frontend](../../03-tecnico/11-frontend.md#bloqueios-uc-a05).
+
+| Ponto do UC | Na tela | Por quê |
+|---|---|---|
+| "Conflito verificado ao escolher as datas" | Verificado **ao enviar**: o `409` traz o que ocupa cada noite e o formulário é preservado | Não há rota que consulte conflitos sem gravar; criar uma só para isso seria API nova. Contagem, limite de 60 e ordem das datas são checados na hora |
+| E2: nome do hóspede e link "Ver reserva" | Mostra data, tipo e situação ("12/12/2026: reserva confirmada") | Ainda não existem reservas nem tela de reserva (Fase 2). O nome e o link entram com o [UC-A07](./UC-A07-confirmar-reserva.md) |
+| A2: "Todas as casas" | Marcação por casa + "Todas as casas"; um `POST` por casa, em sequência, com resultado por casa | Cada bloqueio é por casa (RN13). Não é atômico entre casas: o que falha continua no formulário, o que deu certo não é repetido |
+| A3: arrastar na agenda | **Não feito** | Depende da agenda do [UC-A06](./UC-A06-ver-agenda.md) |
+| A4: editar um bloqueio | **Não feito** (remover e criar de novo) | Sem tela de edição por enquanto |
+| A5: bloqueio no passado | Permitido, com aviso antes de enviar e depois de criar. Não aparece na lista (que vai de hoje em diante) | A lista usa o padrão da API |
+| A6: noites já bloqueadas | Botão "Bloquear só as noites livres" só quando todos os conflitos são bloqueios e sobra noite livre; informa as noites mantidas | Nunca em silêncio; com reserva no meio nunca se oferece ignorar (RN4) |
+| Seleção da casa | Caixas de marcação (não lista suspensa) | Permite várias casas e deixa o foco e o toque simples no celular |

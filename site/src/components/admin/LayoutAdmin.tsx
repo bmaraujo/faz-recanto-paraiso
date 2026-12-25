@@ -7,6 +7,8 @@ export function LayoutAdmin({ caminho, children }: { caminho: string; children: 
   const { identidade, sair } = useAdmin();
   const emCasas = caminho === "/admin/casas" || caminho.startsWith("/admin/casas/");
 
+  const emBloqueios = caminho === "/admin/bloqueios";
+
   return (
     <>
       <header class="admin-cabecalho">
@@ -15,6 +17,9 @@ export function LayoutAdmin({ caminho, children }: { caminho: string; children: 
           <nav aria-label="Administração">
             <LinkAdmin para="/admin/casas" atual={emCasas}>
               Casas
+            </LinkAdmin>
+            <LinkAdmin para="/admin/bloqueios" atual={emBloqueios}>
+              Bloqueios
             </LinkAdmin>
           </nav>
           <div class="admin-cabecalho__conta">

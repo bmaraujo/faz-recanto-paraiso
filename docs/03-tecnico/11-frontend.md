@@ -180,6 +180,30 @@ SPA em Preact, carregada por um `index.html` em `/admin/`, com roteamento client
 - **Ainda não feito** (a API não tem rota): histórico das 5 versões com restauração (RN14, caso 20). Também não
   feito: "Copiar de outra casa" (A4) e rascunho local dos preços (a aba avisa ao fechar com alterações não salvas).
 
+### Bloqueios (UC-A05)
+
+- **Tela única** em `/admin/bloqueios` (link no menu): lista por casa, formulário "Novo bloqueio" e remoção. Depois de
+  criar ou remover, o resultado é aplicado na própria lista, sem recarregar. A lista é a da API: de hoje a 13 meses.
+- **Convenção inclusiva na tela.** "De 10 até 15" são 6 noites, e a tela escreve isso antes de confirmar
+  ("→ 6 noites bloqueadas (10, 11, 12, 13, 14, 15)"; mais de 14 noites viram "de X a Y"; atravessando o mês, cada dia
+  leva o mês). É a defesa contra confundir fim inclusivo com check-out.
+- **Validação (`lib/admin/formularioBloqueio.ts`)**: fim antes do início, mais de 60 noites (o mesmo
+  `MAX_NOITES_BLOQUEIO` do servidor, vindo do `shared`) e motivo de 3 a 200 caracteres aparecem na hora; campo vazio só
+  depois da primeira tentativa de enviar, com o foco no primeiro problema. Período que começa no passado é permitido,
+  com aviso (A5). O servidor repete tudo.
+- **Conflito (`409 DATAS_INDISPONIVEIS`)**: a tela lista o que ocupa cada noite (reserva confirmada/solicitada, outra
+  plataforma, já bloqueada), com as 8 primeiras e "e mais N noites". Com reserva ou evento externo no meio **nunca**
+  oferece ignorar (RN4). Só quando há apenas bloqueios, e sobra noite livre, aparece "Bloquear só as noites livres"
+  (A6), e a tela informa as noites que já estavam bloqueadas.
+- **Várias casas (A2)**: marcação por casa e "Todas as casas" (só aparece com mais de uma casa; com uma só, ela já vem
+  marcada). Um bloqueio por casa, em sequência; só a casa que falhou continua marcada. Falha de rede, sessão ou servidor
+  interrompe e marca as restantes como "não enviadas". Alterar qualquer campo apaga o resultado anterior, que era de
+  outro período. Um envio por vez (clique duplo não duplica).
+- **Remover** abre a confirmação na própria linha, nomeando casa e datas. A remoção é idempotente no servidor, então
+  repetir (outra aba, nova tentativa) conclui.
+- **Ainda não feito:** arrastar na agenda (A3, depende da agenda do UC-A06), editar um bloqueio (A4: hoje é remover e
+  criar), filtro por casa/período e o link "Ver reserva" no conflito (a tela de reserva não existe).
+
 ### Tratamento de erro padronizado
 
 ```

@@ -9,6 +9,8 @@ describe("resolverRotaDoAdmin", () => {
     ["/admin/", "inicio"],
     ["/admin/casas", "casas"],
     ["/admin/casas/", "casas"],
+    ["/admin/bloqueios", "bloqueios"],
+    ["/admin/bloqueios/", "bloqueios"],
     ["/admin/callback", "callback"],
   ] as const)("%s → %s", (caminho, nome) => {
     expect(resolverRotaDoAdmin(caminho)).toEqual({ nome });
@@ -31,7 +33,7 @@ describe("resolverRotaDoAdmin", () => {
     },
   );
 
-  it.each(["/admin/nao-existe", "/admin/casas/abc/fotos/x/y", "/outro", "/admin/callback/extra"])(
+  it.each(["/admin/nao-existe", "/admin/casas/abc/fotos/x/y", "/outro", "/admin/callback/extra", "/admin/bloqueios/01HQAAAAAAAAAAAAAAAAAAAAAA"])(
     "%s é desconhecida (a tela explica, não quebra)",
     (caminho) => {
       expect(resolverRotaDoAdmin(caminho)).toEqual({ nome: "desconhecida" });

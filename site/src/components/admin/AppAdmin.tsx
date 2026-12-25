@@ -15,6 +15,7 @@ import { useRecurso } from "../../lib/useRecurso";
 import { ContextoAdmin, type ContextoDoAdmin } from "./contexto";
 import { LayoutAdmin } from "./LayoutAdmin";
 import { LinkAdmin } from "./LinkAdmin";
+import { TelaDeBloqueios } from "./TelaDeBloqueios";
 import { TelaDaCasa, TelaDeNovaCasa } from "./TelaDaCasa";
 import { TelaDeCasas } from "./TelaDeCasas";
 
@@ -166,6 +167,7 @@ function AppComConfig({ config }: { config: ConfigAdmin }) {
     <ContextoAdmin.Provider value={contexto}>
       <LayoutAdmin caminho={caminho}>
         {rota.nome === "casas" && <TelaDeCasas />}
+        {rota.nome === "bloqueios" && <TelaDeBloqueios />}
         {rota.nome === "casa-nova" && <TelaDeNovaCasa />}
         {/* A chave refaz a tela inteira ao trocar de casa: nenhum estado de uma vaza para a outra. */}
         {rota.nome === "casa" && <TelaDaCasa key={rota.casaId} casaId={rota.casaId} />}
