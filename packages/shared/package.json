@@ -11,6 +11,7 @@
     "./comodidades": "./src/comodidades.ts",
     "./casas": "./src/dominio/casas.ts",
     "./casa-schema": "./src/schemas/casa.ts",
+    "./bloqueio-schema": "./src/schemas/bloqueio.ts",
     "./formato": "./src/dominio/formato.ts",
     "./datas": "./src/dominio/datas.ts",
     "./precos": "./src/dominio/precos.ts",

@@ -149,6 +149,48 @@ export interface ResultadoDaSimulacao {
   erroCotacao: { erro: string; mensagem: string } | null;
 }
 
+/** Quem ocupa uma noite que o bloqueio pedia (`409 DATAS_INDISPONIVEIS`, `detalhes.conflitos`). */
+export type ConflitoDeBloqueio =
+  | { data: string; tipo: "RESERVA"; reservaId: string; status: "SOLICITADA" | "CONFIRMADA" }
+  | { data: string; tipo: "EXTERNO"; canal: string }
+  | { data: string; tipo: "BLOQUEIO"; bloqueioId: string };
+
+/** Uma linha da lista de bloqueios (`GET /api/admin/bloqueios`). */
+export interface ItemDeBloqueio {
+  bloqueioId: string;
+  casaId: string;
+  casaNome: string;
+  inicio: string;
+  fim: string;
+  totalNoites: number;
+  motivo: string;
+  criadoPor: string;
+  criadoEm: string;
+}
+
+/** `POST /api/admin/bloqueios` (201): o que foi criado e o que ficou de fora (A6). */
+export interface BloqueioCriado {
+  bloqueioId: string;
+  casaId: string;
+  inicio: string;
+  fim: string;
+  motivo: string;
+  noites: string[];
+  totalNoites: number;
+  noitesIgnoradas: string[];
+  criadoEm: string;
+  criadoPor: string;
+  avisos: { codigo: string; mensagem: string }[];
+}
+
+export interface NovoBloqueio {
+  inicio: string;
+  fim: string;
+  motivo: string;
+  /** A6: só as noites livres, informando as ignoradas, em vez de recusar tudo. */
+  ignorarNoitesBloqueadas?: boolean;
+}
+
 type Metodo = "GET" | "POST" | "PUT" | "DELETE";
 
 export class ClienteAdmin {
@@ -235,6 +277,25 @@ export class ClienteAdmin {
   /** Simula uma estadia com a configuração ainda NÃO salva; o servidor usa a antecedência e a janela reais. */
   async simularPrecos(casaId: string, config: ConfigPrecos, simulacao: SimulacaoDeEstadia): Promise<ResultadoDaSimulacao> {
     return this.chamar<ResultadoDaSimulacao>("POST", `${caminhoDaCasa(casaId)}/precos/validar`, { ...config, simulacao });
+  }
+
+  // ---- Bloqueios (UC-A05) ----
+
+  /** Sem filtros o servidor lista de hoje a 13 meses, de todas as casas, já ordenado por data. */
+  async listarBloqueios(): Promise<ItemDeBloqueio[]> {
+    const dados = await this.chamar<{ bloqueios?: unknown }>("GET", "/api/admin/bloqueios");
+    if (!Array.isArray(dados.bloqueios)) throw new ErroAdmin("SERVIDOR");
+    return dados.bloqueios as ItemDeBloqueio[];
+  }
+
+  /** Conflito com reserva ou evento externo volta como `409` com `detalhes.conflitos` (RN4). */
+  async criarBloqueio(casaId: string, bloqueio: NovoBloqueio): Promise<BloqueioCriado> {
+    return this.chamar<BloqueioCriado>("POST", "/api/admin/bloqueios", { casaId, ...bloqueio });
+  }
+
+  /** Idempotente (RN9): remover de novo responde `200` com `noitesLiberadas: 0`. */
+  async removerBloqueio(bloqueioId: string): Promise<{ bloqueioId: string; noitesLiberadas: number }> {
+    return this.chamar("DELETE", `/api/admin/bloqueios/${encodeURIComponent(bloqueioId)}`);
   }
 
   private fotosDaResposta(dados: { fotos?: unknown }): Foto[] {

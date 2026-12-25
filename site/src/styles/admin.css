@@ -578,3 +578,71 @@ textarea.campo__controle {
 .simulador-admin__tabela tfoot td {
   font-weight: 700;
 }
+
+/* ---- Bloqueios (UC-A05) ---- */
+.admin-titulo__acao {
+  margin: var(--espaco-3) 0;
+}
+.formulario-bloqueio {
+  margin: var(--espaco-3) 0;
+  padding: var(--espaco-3);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+.formulario-bloqueio h2 {
+  margin-top: 0;
+}
+.formulario-bloqueio fieldset.campo {
+  padding: 0;
+  border: 0;
+}
+.formulario-bloqueio__previa p {
+  margin: 0 0 var(--espaco-2);
+}
+.formulario-bloqueio__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-3);
+}
+.bloqueios {
+  display: grid;
+  gap: var(--espaco-4);
+  margin-top: var(--espaco-3);
+}
+.bloqueios__casa {
+  margin: 0 0 var(--espaco-2);
+  font-size: 1.125rem;
+}
+.bloqueios__lista {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.bloqueio {
+  display: grid;
+  gap: var(--espaco-2);
+  align-items: start;
+  padding: var(--espaco-3);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+.bloqueio__periodo,
+.bloqueio__motivo {
+  margin: 0;
+}
+.bloqueio__periodo span {
+  color: var(--cor-texto-suave);
+}
+@media (min-width: 48rem) {
+  .bloqueio {
+    grid-template-columns: 1fr auto;
+  }
+  .bloqueio .confirmar-exclusao {
+    grid-column: 1 / -1;
+  }
+}

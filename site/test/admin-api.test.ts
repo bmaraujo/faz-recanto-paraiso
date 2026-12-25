@@ -307,3 +307,54 @@ describe("preços (UC-A04)", () => {
     });
   });
 });
+
+describe("bloqueios (UC-A05)", () => {
+  const ID_CASA = "01HQAAAAAAAAAAAAAAAAAAAAAA";
+  const ID_BLOQUEIO = "01HRBBBBBBBBBBBBBBBBBBBBBB";
+  const ultima = (buscar: ReturnType<typeof vi.fn<typeof fetch>>) => {
+    const [url, init] = buscar.mock.calls.at(-1) ?? [];
+    return { url, metodo: init?.method, corpo: init?.body === undefined ? undefined : JSON.parse(String(init.body)) };
+  };
+
+  it("listarBloqueios: GET sem filtros, devolve a lista", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { bloqueios: [{ bloqueioId: ID_BLOQUEIO }] }));
+    expect(await cliente.listarBloqueios()).toEqual([{ bloqueioId: ID_BLOQUEIO }]);
+    expect(ultima(buscar)).toMatchObject({ url: "/api/admin/bloqueios", metodo: "GET" });
+  });
+
+  it("listarBloqueios: resposta fora do formato vira erro de servidor", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { outra: "coisa" }));
+    expect((await falha(cliente.listarBloqueios())).tipo).toBe("SERVIDOR");
+  });
+
+  it("criarBloqueio: POST com a casa e o período", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(201, { bloqueioId: ID_BLOQUEIO }));
+    await cliente.criarBloqueio(ID_CASA, { inicio: "2026-12-10", fim: "2026-12-15", motivo: "Reforma", ignorarNoitesBloqueadas: true });
+    expect(ultima(buscar)).toEqual({
+      url: "/api/admin/bloqueios",
+      metodo: "POST",
+      corpo: { casaId: ID_CASA, inicio: "2026-12-10", fim: "2026-12-15", motivo: "Reforma", ignorarNoitesBloqueadas: true },
+    });
+  });
+
+  it("criarBloqueio: o 409 chega com os conflitos para a tela nomear", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(
+      resposta(409, { erro: "DATAS_INDISPONIVEIS", mensagem: "Há reservas.", detalhes: { conflitos: [{ data: "2026-12-12", tipo: "RESERVA" }] } }),
+    );
+    const erro = await falha(cliente.criarBloqueio(ID_CASA, { inicio: "2026-12-10", fim: "2026-12-15", motivo: "Reforma" }));
+    expect(erro.tipo).toBe("CONFLITO");
+    expect(codigoDoErro(erro)).toBe("DATAS_INDISPONIVEIS");
+    expect(erro.corpo?.detalhes["conflitos"]).toHaveLength(1);
+  });
+
+  it("removerBloqueio: DELETE no bloqueio", async () => {
+    const { cliente, buscar } = montar();
+    buscar.mockResolvedValueOnce(resposta(200, { bloqueioId: ID_BLOQUEIO, noitesLiberadas: 6 }));
+    expect((await cliente.removerBloqueio(ID_BLOQUEIO)).noitesLiberadas).toBe(6);
+    expect(ultima(buscar)).toMatchObject({ url: `/api/admin/bloqueios/${ID_BLOQUEIO}`, metodo: "DELETE" });
+  });
+});

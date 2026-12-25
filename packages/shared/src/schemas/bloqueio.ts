@@ -10,6 +10,12 @@ import { z } from "zod";
 
 import { dataISOSchema, ulidSchema } from "./comum";
 
+/**
+ * RN3: 1 item do bloqueio + 60 noites = 61, dentro dos 100 de uma transação. Mora aqui para o
+ * servidor e a tela do backoffice (que avisa antes de enviar) usarem o mesmo número.
+ */
+export const MAX_NOITES_BLOQUEIO = 60;
+
 /** RN6: o motivo é obrigatório (3–200 caracteres) e interno. */
 export const MOTIVO_BLOQUEIO_TAMANHO_MINIMO = 3;
 export const MOTIVO_BLOQUEIO_TAMANHO_MAXIMO = 200;
