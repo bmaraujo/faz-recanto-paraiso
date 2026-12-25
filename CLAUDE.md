@@ -37,6 +37,29 @@ períodos, confirma/recusa reservas e **edita os textos dos e-mails**.
   `{{variavel}}` de uma allowlist, com escape de HTML. Ver
   [`docs/03-tecnico/06-emails-e-templates.md`](./docs/03-tecnico/06-emails-e-templates.md).
 
+## Documentação sempre em dia
+
+A documentação em [`docs/`](./docs/README.md) faz parte da entrega. Nada fica de fora.
+
+- **Não basta o `README`.** Os índices (`docs/README.md` e os `README` das pastas) são só
+  o mapa: o conteúdo mora nos documentos de cada caso de uso e nos técnicos.
+- **Regra de negócio mudou** (em código, em conversa ou por decisão do usuário): atualize,
+  na mesma entrega, **o documento de cada caso de uso afetado** em
+  `docs/02-casos-de-uso/` (fluxos, regras de negócio, validações, contrato de API,
+  mensagens de erro e critérios de aceite), mais as regras gerais em `docs/01-negocio/`,
+  o técnico em `docs/03-tecnico/` e os testes descritos. Uma regra costuma tocar vários
+  casos de uso (ex.: preço afeta cotação, reserva e backoffice): confira todos, não só o
+  principal. Se a mudança contradiz um ADR, registre a decisão nova (ou marque o ADR como
+  superado) em `docs/adr/`.
+- **Algo novo foi criado** (feature, tela, endpoint, recurso de infra, workflow, variável
+  de ambiente, decisão técnica): crie a documentação correspondente — um caso de uso novo
+  ganha seu próprio documento em `docs/02-casos-de-uso/` e entra no índice. Não existe
+  código novo sem documento que o descreva.
+- Registre o andamento em `docs/06-planejamento/03-progresso-de-implementacao.md`
+  (linha da entrega e decisões tomadas).
+- Antes de dar uma tarefa por concluída, procure em `docs/` por menções à feature
+  alterada (`grep`) e confirme que nenhuma ficou desatualizada.
+
 ## Stack
 
 | Camada | Tecnologia |
