@@ -102,8 +102,8 @@ demais na mesma escrita. Invariante: no máximo uma foto com `principal: true`.
 ### Comodidades
 
 Lista fechada de códigos, para permitir ícone e tradução consistentes:
-`WIFI`, `PISCINA`, `CHURRASQUEIRA`, `LAREIRA`, `AR_CONDICIONADO`, `COZINHA_COMPLETA`,
-`MAQUINA_LAVAR`, `TV`, `ESTACIONAMENTO`, `ACEITA_PET`, `LAGO`, `TRILHA`, `CAVALOS`,
+`WIFI`, `PISCINA`, `CHURRASQUEIRA`, `LAREIRA`, `AR_CONDICIONADO`, `VENTILADOR`,
+`VENTILADOR_DE_TETO`, `COZINHA_COMPLETA`, `MAQUINA_LAVAR`, `TV`, `ESTACIONAMENTO`, `ACEITA_PET`, `LAGO`, `TRILHA`, `CAVALOS`,
 `FOGAO_LENHA`, `VARANDA`, `ROUPA_DE_CAMA`, `ACESSIVEL`. Extensível — a lista fica em
 `packages/shared/src/comodidades.ts`, não no banco.
 

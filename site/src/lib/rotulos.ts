@@ -13,6 +13,8 @@ export const ROTULO_COMODIDADE = {
   CHURRASQUEIRA: "Churrasqueira",
   LAREIRA: "Lareira",
   AR_CONDICIONADO: "Ar-condicionado",
+  VENTILADOR: "Ventilador",
+  VENTILADOR_DE_TETO: "Ventilador de teto",
   COZINHA_COMPLETA: "Cozinha completa",
   MAQUINA_LAVAR: "Máquina de lavar",
   TV: "TV",
