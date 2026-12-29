@@ -18,12 +18,14 @@
  */
 import * as cdk from "aws-cdk-lib";
 
-import { REGIAO_FIXA, carregarConfig, sufixoStage } from "../config/index.js";
+import { REGIAO_DO_CERTIFICADO, REGIAO_FIXA, carregarConfig, sufixoStage } from "../config/index.js";
 import { StackAuth } from "../lib/stack-auth.js";
 import { StackBackend } from "../lib/stack-backend.js";
+import { StackCertificado } from "../lib/stack-certificado.js";
 import { StackCicd } from "../lib/stack-cicd.js";
 import { StackCdn } from "../lib/stack-cdn.js";
 import { StackDados } from "../lib/stack-dados.js";
+import { StackDns } from "../lib/stack-dns.js";
 import { StackFrontend } from "../lib/stack-frontend.js";
 
 const app = new cdk.App();
@@ -71,3 +73,20 @@ new StackCicd(app, sufixoStage("RecantoParaisoCicd", config.stage), {
   bucket: frontend.bucket,
   distribuicao: cdn.distribuicao,
 });
+
+// Zona DNS e certificado do domínio próprio. Implantados À MÃO, como a `cicd`: o workflow
+// não precisa (nem tem permissão) para mexer neles.
+if (config.dominio) {
+  new StackDns(app, sufixoStage("RecantoParaisoDns", config.stage), {
+    dominio: config.dominio,
+    env,
+    ...(config.certificadoArn && { distribuicao: cdn.distribuicao }),
+  });
+  if (config.zonaId) {
+    new StackCertificado(app, sufixoStage("RecantoParaisoCertificado", config.stage), {
+      dominio: config.dominio,
+      zonaId: config.zonaId,
+      env: { account: env.account, region: REGIAO_DO_CERTIFICADO },
+    });
+  }
+}

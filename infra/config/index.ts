@@ -3,7 +3,7 @@ import { configProd } from "./prod.js";
 import type { ConfigStage, Stage } from "./tipos.js";
 
 export type { ConfigStage, Stage } from "./tipos.js";
-export { REGIAO_FIXA, exigirRegiaoFixa, sufixoStage } from "./tipos.js";
+export { REGIAO_DO_CERTIFICADO, REGIAO_FIXA, exigirRegiaoFixa, sufixoStage } from "./tipos.js";
 
 const CONFIGS: Record<Stage, ConfigStage> = { dev: configDev, prod: configProd };
 

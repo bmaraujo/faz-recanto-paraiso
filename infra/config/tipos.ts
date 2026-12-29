@@ -31,6 +31,15 @@ export interface ConfigStage {
   readonly retemBucketAoDestruirStack: boolean;
   readonly retencaoLogDias: number;
   readonly siteUrl: string;
+  /** Domínio próprio, sem `www`. `undefined` = o stage usa só o endereço do CloudFront. */
+  readonly dominio?: string;
+  /** Id da zona do domínio no Route 53 (criada pela stack `dns`). Não é segredo. */
+  readonly zonaId?: string;
+  /**
+   * ARN do certificado em `us-east-1` (saída da stack `certificado`). Enquanto `undefined`, o
+   * domínio NÃO é ligado ao CloudFront: é o interruptor de todo o resto.
+   */
+  readonly certificadoArn?: string;
   /**
    * URLs EXTRAS aceitas como retorno do login (sem barra final). Só para desenvolver o backoffice
    * contra o Cognito do stage: `prod` deve ficar vazio, senão um servidor local de qualquer
@@ -53,6 +62,9 @@ export function sufixoStage(nome: string, stage: Stage): string {
  * certificado ACM do CloudFront, que nenhuma stack construída até agora usa.
  */
 export const REGIAO_FIXA = "sa-east-1";
+
+/** O CloudFront só aceita certificado emitido aqui. Vale apenas para a stack `certificado`. */
+export const REGIAO_DO_CERTIFICADO = "us-east-1";
 
 /**
  * Barreira contra a região default do perfil AWS local vazar para uma stack
