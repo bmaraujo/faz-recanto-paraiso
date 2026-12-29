@@ -7,10 +7,10 @@ export const configProd: ConfigStage = {
   retemTabelaAoDestruirStack: true,
   retemBucketAoDestruirStack: true,
   retencaoLogDias: 14,
-  // [DEFINIR] (docs/06-planejamento/02-pendencias-definir.md, item 8.1/8.2): sem
-  // domínio nem distribuição CloudFront ainda. Placeholder óbvio de propósito —
-  // atualizar antes do primeiro deploy real de prod, nunca silenciosamente.
-  siteUrl: "https://dominio-nao-definido.exemplo.invalido",
+  // URL da distribuição CloudFront do prod (saída `UrlDoSite` da stack cdn), enquanto o domínio
+  // próprio não é definido (pendências 8.1/8.2). Se a distribuição for recriada ou ganhar
+  // domínio, este valor precisa acompanhar (o login do admin passa a falhar).
+  siteUrl: "https://d4noguvaf1otd.cloudfront.net",
   urlsLocaisDeLogin: [], // nunca localhost em produção
   // Sem reserva: a conta tem limite total de 10 execuções concorrentes e a AWS
   // exige 10 não reservadas, então reservar falha o deploy. O limite da conta

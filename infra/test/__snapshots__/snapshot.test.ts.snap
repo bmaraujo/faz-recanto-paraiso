@@ -1247,13 +1247,13 @@ exports[`stage prod > stack auth 1`] = `
           "email",
         ],
         "CallbackURLs": [
-          "https://dominio-nao-definido.exemplo.invalido/admin/callback",
+          "https://d4noguvaf1otd.cloudfront.net/admin/callback",
         ],
         "ClientName": "recanto-paraiso-admin-prod",
         "GenerateSecret": false,
         "IdTokenValidity": 60,
         "LogoutURLs": [
-          "https://dominio-nao-definido.exemplo.invalido/admin",
+          "https://d4noguvaf1otd.cloudfront.net/admin",
         ],
         "RefreshTokenValidity": 43200,
         "SupportedIdentityProviders": [
@@ -1873,7 +1873,7 @@ exports[`stage prod > stack dados 1`] = `
       "Properties": {
         "Name": "/recanto-paraiso/prod/site-url",
         "Type": "String",
-        "Value": "https://dominio-nao-definido.exemplo.invalido",
+        "Value": "https://d4noguvaf1otd.cloudfront.net",
       },
       "Type": "AWS::SSM::Parameter",
     },
@@ -2010,7 +2010,7 @@ exports[`stage prod > stack frontend 1`] = `
                 "POST",
               ],
               "AllowedOrigins": [
-                "https://dominio-nao-definido.exemplo.invalido",
+                "https://d4noguvaf1otd.cloudfront.net",
               ],
               "MaxAge": 3000,
             },
