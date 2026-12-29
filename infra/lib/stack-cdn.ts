@@ -6,13 +6,14 @@
  * precisa das Function URLs (`backend`), e o `backend` precisa do bucket (`frontend`).
  * Com a distribuição dentro do `frontend` haveria dependência circular.
  *
- * Domínio: por enquanto o padrão `*.cloudfront.net` (sem ACM nem Route 53). Domínio próprio
- * entra depois e só acrescenta certificado + aliases.
+ * Domínio: o próprio (certificado + aliases) só quando a configuração tem `certificadoArn`;
+ * sem ele, o padrão `*.cloudfront.net`.
  *
  * Custo: sem WAF, sem log da distribuição (privacidade e custo), sem recurso recorrente
  * além da própria distribuição, que fica na camada gratuita no volume esperado.
  */
 import * as cdk from "aws-cdk-lib";
+import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
 import * as lambda from "aws-cdk-lib/aws-lambda";
@@ -21,7 +22,7 @@ import type { Construct } from "constructs";
 
 import type { ConfigStage } from "../config/index.js";
 import { exigirRegiaoFixa } from "../config/index.js";
-import { CODIGO_FUNCAO_REESCRITA } from "./constructs/funcao-reescrita-de-rota.js";
+import { codigoDaFuncaoDeRota } from "./constructs/funcao-reescrita-de-rota.js";
 
 export interface PropsStackCdn extends cdk.StackProps {
   readonly config: ConfigStage;
@@ -108,8 +109,11 @@ export class StackCdn extends cdk.Stack {
       },
     });
 
+    const { dominio, certificadoArn } = props.config;
+    const dominioProprio = dominio && certificadoArn ? { dominio, certificadoArn } : undefined;
+
     const funcaoDeRota = new cloudfront.Function(this, "ReescritaDeRota", {
-      code: cloudfront.FunctionCode.fromInline(CODIGO_FUNCAO_REESCRITA),
+      code: cloudfront.FunctionCode.fromInline(codigoDaFuncaoDeRota(dominioProprio?.dominio)),
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       comment: "Reescreve /casas/<slug> para o shell e pastas para index.html",
     });
@@ -127,6 +131,11 @@ export class StackCdn extends cdk.Stack {
     this.distribuicao = new cloudfront.Distribution(this, "Distribuicao", {
       comment: `Recanto Paraiso (${props.config.stage})`,
       defaultRootObject: "index.html",
+      ...(dominioProprio && {
+        domainNames: [dominioProprio.dominio, `www.${dominioProprio.dominio}`],
+        certificate: acm.Certificate.fromCertificateArn(this, "Certificado", dominioProprio.certificadoArn),
+        minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
+      }),
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
       // O público é brasileiro; só a classe "todas" inclui borda na América do Sul
       // (doc de infra). Com o tráfego previsto, a diferença de custo é ~zero.

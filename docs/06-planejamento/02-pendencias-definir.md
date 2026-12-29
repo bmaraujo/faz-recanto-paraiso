@@ -20,7 +20,7 @@ A coluna **Bloqueia** diz a partir de qual fase o item se torna impedimento.
 | 3.1 | **Prazo da pré-reserva** | Configurável no backoffice, em horas — já previsto em [UC-A13](../02-casos-de-uso/admin/UC-A13-configuracao-geral.md) (faixa 1–720 h, padrão 48) | 2026-10-12 |
 | 2.3 | Dias de "fim de semana" | Sexta e sábado, como padrão configurável por casa | 2026-10-12 |
 | 2.10 | Crianças contam para a capacidade | **Sim** | 2026-10-12 |
-| 8.1, 8.2 | **Domínio e DNS** | **Adiados.** Até a decisão, usar os endereços padrão da AWS (domínio do CloudFront e do Cognito) | 2026-10-12 |
+| 8.1, 8.2 | **Domínio e DNS** | `fazendarecantodoparaiso.com.br` com DNS no Route 53 (substitui o adiamento de 2026-10-12). Até a ligação terminar, vale o endereço do CloudFront | 2026-12-29 |
 
 > ### Adiar o domínio tem consequência em cadeia
 >
@@ -175,8 +175,8 @@ abaixo) a fila pode ser construída e testada, **mas não lançada com hóspedes
 
 | # | Item | Exemplo / recomendação | Bloqueia |
 |---|---|---|---|
-| 8.1 | **Domínio** | **adiado** — endereço padrão do CloudFront até a decisão | Fase 2 |
-| 8.2 | DNS no Route 53 (US$ 0,50/mês) ou no Registro.br (grátis) | **adiado** com o 8.1; recomendação segue Route 53 | Fase 2 |
+| 8.1 | **Domínio** | **definido** em 2026-12-29: `fazendarecantodoparaiso.com.br` (Registro.br). Ligação ao CloudFront em andamento | Fase 2 |
+| 8.2 | DNS no Route 53 (US$ 0,50/mês) ou no Registro.br (grátis) | **definido** em 2026-12-29: Route 53 | Fase 2 |
 | 8.3 | ~~Conta AWS~~ | ✅ `627010764306` | — |
 | 8.4 | ~~**Região**~~ | ✅ `sa-east-1` — ver [decisões tomadas](#decisões-já-tomadas) | — |
 | 8.5 | ~~PITR no DynamoDB~~ | ✅ ligado em `prod` | — |

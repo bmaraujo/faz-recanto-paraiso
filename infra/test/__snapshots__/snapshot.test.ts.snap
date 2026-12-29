@@ -1247,13 +1247,13 @@ exports[`stage prod > stack auth 1`] = `
           "email",
         ],
         "CallbackURLs": [
-          "https://d4noguvaf1otd.cloudfront.net/admin/callback",
+          "https://fazendarecantodoparaiso.com.br/admin/callback",
         ],
         "ClientName": "recanto-paraiso-admin-prod",
         "GenerateSecret": false,
         "IdTokenValidity": 60,
         "LogoutURLs": [
-          "https://d4noguvaf1otd.cloudfront.net/admin",
+          "https://fazendarecantodoparaiso.com.br/admin",
         ],
         "RefreshTokenValidity": 43200,
         "SupportedIdentityProviders": [
@@ -1411,6 +1411,10 @@ exports[`stage prod > stack cdn 1`] = `
     "Distribuicao056F2606": {
       "Properties": {
         "DistributionConfig": {
+          "Aliases": [
+            "fazendarecantodoparaiso.com.br",
+            "www.fazendarecantodoparaiso.com.br",
+          ],
           "CacheBehaviors": [
             {
               "AllowedMethods": [
@@ -1554,6 +1558,11 @@ exports[`stage prod > stack cdn 1`] = `
             },
           ],
           "PriceClass": "PriceClass_All",
+          "ViewerCertificate": {
+            "AcmCertificateArn": "arn:aws:acm:us-east-1:627010764306:certificate/727c012e-c80f-406b-95e8-4f2c95e2951b",
+            "MinimumProtocolVersion": "TLSv1.2_2021",
+            "SslSupportMethod": "sni-only",
+          },
         },
       },
       "Type": "AWS::CloudFront::Distribution",
@@ -1580,6 +1589,19 @@ var SHELL_ADMIN = '/admin/index.html';
 function handler(event) {
   var request = event.request;
   var uri = request.uri;
+
+  var host = request.headers.host && request.headers.host.value;
+  if (host === 'www.fazendarecantodoparaiso.com.br') {
+    var pares = [];
+    Object.keys(request.querystring).forEach(function (chave) {
+      var item = request.querystring[chave];
+      (item.multiValue || [item]).forEach(function (v) {
+        pares.push(v.value === '' ? chave : chave + '=' + v.value);
+      });
+    });
+    var destino = 'https://fazendarecantodoparaiso.com.br' + uri + (pares.length ? '?' + pares.join('&') : '');
+    return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: destino } } };
+  }
 
   if (uri.indexOf('/casas/') === 0) {
     var slug = uri.slice(7).replace(/\\/$/, '');
@@ -1873,7 +1895,7 @@ exports[`stage prod > stack dados 1`] = `
       "Properties": {
         "Name": "/recanto-paraiso/prod/site-url",
         "Type": "String",
-        "Value": "https://d4noguvaf1otd.cloudfront.net",
+        "Value": "https://fazendarecantodoparaiso.com.br",
       },
       "Type": "AWS::SSM::Parameter",
     },
@@ -2010,7 +2032,7 @@ exports[`stage prod > stack frontend 1`] = `
                 "POST",
               ],
               "AllowedOrigins": [
-                "https://d4noguvaf1otd.cloudfront.net",
+                "https://fazendarecantodoparaiso.com.br",
               ],
               "MaxAge": 3000,
             },

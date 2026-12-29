@@ -15,7 +15,9 @@ infra/
 │  ├─ stack-auth.ts               Cognito User Pool, App Client, domínio, grupo
 │  ├─ stack-backend.ts            Lambdas, Function URLs, IAM, EventBridge, SES
 │  ├─ stack-frontend.ts           S3 (site + mídia) e a política de leitura do CloudFront
-│  ├─ stack-cdn.ts                CloudFront, CloudFront Function (ACM e Route 53 quando houver domínio)
+│  ├─ stack-cdn.ts                CloudFront, CloudFront Function (aliases quando há `certificadoArn`)
+│  ├─ stack-dns.ts                zona e registros do domínio próprio no Route 53 (só `prod`)
+│  ├─ stack-certificado.ts        certificado ACM em `us-east-1` (só `prod`)
 │  ├─ stack-observabilidade.ts    alarmes, Budgets, SNS
 │  └─ constructs/
 │     ├─ lambda-node.ts           construct padrão de Lambda (runtime, arm64, log, env)
@@ -53,7 +55,7 @@ for (const stage of ["dev", "prod"] as const) {
 
 | Diferença | `dev` | `prod` |
 |---|---|---|
-| Domínio | CloudFront padrão (`d111.cloudfront.net`) | domínio próprio `[DEFINIR]` |
+| Domínio | CloudFront padrão (`d111.cloudfront.net`) | `fazendarecantodoparaiso.com.br` (zona criada; ainda não ligado ao CloudFront) |
 | PITR do DynamoDB | desligado | **ligado** |
 | Deletion protection | desligado | **ligado** |
 | `RemovalPolicy` da tabela | `DESTROY` | **`RETAIN`** |
@@ -285,6 +287,28 @@ AWS Budgets (só prod)
 | Provedor OIDC do GitHub (`token.actions.githubusercontent.com`) | A AWS permite **um por URL e por conta**, e ele já existe (usado por outro projeto). A stack `cicd` o **importa**, não o cria | Já existe; ver [CI/CD](#cicd) |
 
 Cada item acima está no [runbook](../04-operacao/02-runbook.md) com o comando exato.
+
+## stack-dns
+
+Zona pública do `fazendarecantodoparaiso.com.br` no Route 53 (`RecantoParaisoDns-prod`), criada só quando o stage tem `dominio` na configuração. Registro do domínio no Registro.br, que aponta para os quatro servidores da saída `ServidoresDns`.
+
+- Implantada **à mão** (`cdk deploy --context stage=prod RecantoParaisoDns-prod --exclusively`), fora do workflow, como a `cicd`.
+- `RETAIN`: recriar a zona troca os servidores e derruba o domínio.
+- Custo recorrente de uma zona hospedada (aprovado pelo proprietário; confira o preço atual no site da AWS).
+- Com `certificadoArn` na configuração, cria `A` e `AAAA` (alias) para a raiz e o `www`.
+
+## stack-certificado
+
+Certificado ACM para a raiz e o `www`, em `us-east-1` ([ADR-011](../adr/ADR-011-regiao-sa-east-1.md)), validado por DNS. Implantada à mão. O ARN é copiado para `config/prod.ts` (sem referência entre regiões).
+
+### Ligar o domínio (nesta ordem)
+
+1. O Registro.br precisa já apontar para a zona e não pode haver `DS` publicado: `dig NS <domínio>` e `dig DS <domínio>`.
+2. `cdk deploy --context stage=prod RecantoParaisoCertificado-prod --exclusively`.
+3. Preencher `CERTIFICADO_ARN` em `config/prod.ts`, abrir PR e publicar a release: a `cdn` ganha os aliases, o `www` redireciona (301) para a raiz e o `siteUrl` passa a ser o domínio.
+4. Depois do deploy: `cdk deploy --context stage=prod RecantoParaisoDns-prod --exclusively` cria os registros.
+
+Entre os passos 3 e 4 o site continua no endereço do CloudFront, mas o login do admin só volta após o 4.
 
 ## CI/CD
 
