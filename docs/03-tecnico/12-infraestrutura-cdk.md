@@ -55,7 +55,7 @@ for (const stage of ["dev", "prod"] as const) {
 
 | Diferença | `dev` | `prod` |
 |---|---|---|
-| Domínio | CloudFront padrão (`d111.cloudfront.net`) | `fazendarecantodoparaiso.com.br` (zona criada; ainda não ligado ao CloudFront) |
+| Domínio | CloudFront padrão (`d111.cloudfront.net`) | `fazendarecantodoparaiso.com.br` (no ar desde 2026-12-29; `www` redireciona para a raiz) |
 | PITR do DynamoDB | desligado | **ligado** |
 | Deletion protection | desligado | **ligado** |
 | `RemovalPolicy` da tabela | `DESTROY` | **`RETAIN`** |
@@ -187,7 +187,7 @@ Usar **EventBridge Scheduler**, não Rules: suporta fuso horário nativamente
 ### Stack `frontend` (bucket) e stack `cdn` (distribuição)
 
 > Implementação atual: o bloco abaixo vale, com estas diferenças — a distribuição está na stack
-> `cdn`; sem domínio próprio ainda (`*.cloudfront.net`, sem ACM); não há `errorResponses`
+> `cdn`; domínio próprio e certificado ACM só em `prod` (`dev` segue em `*.cloudfront.net`); não há `errorResponses`
 > (ele vale para a distribuição inteira e trocaria o corpo JSON dos 404/403 da API por HTML; o site
 > fica com o 404 padrão do S3 até haver outra forma de servir `/404.html` só para ele); a CSP ainda não foi aplicada (o Astro emite script inline
 > para hidratar as ilhas — precisa de hash/nonce, ver 05-conformidade/01-seguranca.md); o
