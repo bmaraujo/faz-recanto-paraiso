@@ -37,6 +37,9 @@ export default defineConfig({
   integrations: [preact()],
   // O site é 100% estático: `astro build` gera HTML/JS/CSS para o S3, sem servidor.
   output: "static",
+  // O padrão do Astro 7 ("jsx") apaga espaços entre elementos inline em linhas separadas
+  // ("Ver as casasComo funciona"). `true` mantém o comportamento que as páginas esperam.
+  compressHTML: true,
   vite: {
     plugins: [reescritaDoDetalhe()],
     server: {

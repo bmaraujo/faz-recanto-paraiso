@@ -66,7 +66,7 @@ async function empacotar(pasta, nome) {
     bundle: true,
     platform: "node",
     format: "esm",
-    target: "node22",
+    target: "node24",
     plugins: [stubDeAutenticacao],
     banner: { js: 'import { createRequire as __r } from "node:module"; const require = __r(import.meta.url);' },
     logLevel: "warning",

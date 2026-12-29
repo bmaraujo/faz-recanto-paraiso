@@ -87,10 +87,6 @@ de produção e falha se o marcador do mock aparecer no `dist/`.
   insere `<meta name="robots" content="noindex">` quando a API responde "não
   encontrado" (`lib/seo.ts`) e o remove quando a casa carrega. Depende de o Google
   executar o JS; não foi verificado em produção.
-- **Astro 6 em vez de 7** (Node da máquina). `npm audit` acusa `astro` e `sharp`, mas
-  os advisories são de recursos que o site não usa (conferido por leitura dos títulos
-  e `grep`, sem auditoria exaustiva). Saída rastreada na
-  [issue #26](https://github.com/bmaraujo/faz-recanto-paraiso/issues/26).
 - `sitemap.xml` não pode ser gerado no build a partir de `casas.json`.
 
 ### O que fica mais difícil

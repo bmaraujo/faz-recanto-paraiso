@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Site de aluguel de casas de temporada da fazenda Recanto Paraiso",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "workspaces": [
     "packages/*",
