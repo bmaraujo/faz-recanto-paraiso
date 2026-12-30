@@ -11,6 +11,7 @@ export * from "./dominio/formato";
 export * from "./dominio/vitrine";
 export * from "./dominio/precosPublicos";
 export * from "./dominio/reservaManual";
+export * from "./dominio/painel";
 export * from "./comodidades";
 export * from "./schemas/comum";
 export * from "./schemas/precos";

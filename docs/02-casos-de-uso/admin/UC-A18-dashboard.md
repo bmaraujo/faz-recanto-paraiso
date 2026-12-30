@@ -8,7 +8,19 @@
 | Fase | 1 |
 | Relacionados | [UC-A05](./UC-A05-gerenciar-bloqueios.md), [UC-A06](./UC-A06-ver-agenda.md), [UC-A07](./UC-A07-confirmar-reserva.md), [UC-A09](./UC-A09-estender-prazo.md), [UC-A17](./UC-A17-gerenciar-fila-de-espera.md), [UC-A15](./UC-A15-relatorio-ocupacao.md) |
 
-**Situação:** especificado, ainda não implementado.
+**Situação:** implementado (v1.2.0).
+
+### O que a V1 implementa de forma diferente do restante deste documento
+
+| Item | V1 |
+|---|---|
+| Confirmar, recusar, estender (bloco 2) | São links para `/admin/reservas`; a ação é feita lá |
+| Links por casa (bloco 3) | Levam às telas de reservas e fila, sem filtro por casa |
+| Gráfico | Do primeiro ao último mês **de estadia** com pedido, a partir de 24 meses atrás, incluindo meses futuros (é onde está a procura no começo) |
+| Um bloco falha (E2) | "Tentar novamente" recarrega o painel inteiro. No aviso de período aparece só uma linha |
+| Casas que não podem ir ao ar | Casas fora de `ATIVA` a que falta foto, preço, resumo ou descrição |
+| Noites livres do aviso | Descontam também os pedidos ainda dentro do prazo |
+| Valor do mês | Soma das reservas confirmadas ou concluídas com check-in no mês |
 
 ## Objetivo de negócio
 
@@ -18,7 +30,7 @@ Cada informação que pede ação tem um **link direto** para resolvê-la.
 
 ## Fluxo principal
 
-1. O admin abre `/admin` (hoje a rota redireciona para a lista de casas).
+1. O admin abre `/admin`.
 2. Uma única requisição (`GET /api/admin/painel`) traz os blocos, nesta ordem:
 
 | # | Bloco | Conteúdo | Link |
@@ -71,9 +83,6 @@ Cada informação que pede ação tem um **link direto** para resolvê-la.
   números para leitor de tela; não depende só de cor.
 
 ## Registro de procura
-
-> **A gravação já está implementada** (entregue com o UC-A11), inclusive a permissão em
-> `DEMANDA`. Falta a tela que lê estes dados.
 
 Pedidos recusados, expirados e cancelados são apagados pelo `ttl` 90 dias depois. Sem um
 registro separado, o histórico de procura se perde. Por isso cada pedido, reserva manual e

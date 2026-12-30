@@ -11,6 +11,7 @@
 import type { Casa, Foto, ResumoAdminDaCasa, StatusCasa } from "@recanto/shared";
 import type { CasaEntrada } from "@recanto/shared/casa-schema";
 
+import type { Painel } from "@recanto/shared";
 import type { ConfigPrecos, Cotacao } from "@recanto/shared/precos";
 import type { CanalDeVenda } from "@recanto/shared/reserva-manual";
 import type { ReservaManualEntrada } from "@recanto/shared/reserva-manual-schema";
@@ -365,6 +366,10 @@ export class ClienteAdmin {
     const dados = await this.chamar<{ reservas?: unknown }>("GET", `/api/admin/reservas${consulta}`);
     if (!Array.isArray(dados.reservas)) throw new ErroAdmin("SERVIDOR");
     return dados.reservas as ReservaDoAdmin[];
+  }
+
+  async obterPainel(): Promise<Painel> {
+    return this.chamar("GET", "/api/admin/painel");
   }
 
   async obterReserva(reservaId: string): Promise<ReservaDoAdmin> {

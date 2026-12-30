@@ -693,3 +693,30 @@ textarea.campo__controle {
   background: var(--cor-acento);
   color: var(--cor-sobre-acento);
 }
+
+/* Dashboard (UC-A18) */
+.painel-secao {
+  margin-block: var(--espaco-5);
+}
+.painel-grafico {
+  overflow-x: auto;
+}
+.painel-grafico__barra {
+  fill: var(--cor-primaria);
+}
+.painel-grafico__eixo {
+  stroke: var(--cor-borda);
+}
+.painel-grafico__texto {
+  fill: var(--cor-texto);
+  font-size: 0.75rem;
+}
+.painel-tabela {
+  border-collapse: collapse;
+}
+.painel-tabela th,
+.painel-tabela td {
+  padding: var(--espaco-2) var(--espaco-3);
+  border-bottom: 1px solid var(--cor-borda);
+  text-align: left;
+}

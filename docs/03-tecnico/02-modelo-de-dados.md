@@ -410,7 +410,7 @@ GSI1PK = ESPERA#<casaId>        GSI1SK = <criadoEm>#<esperaId>     (ordem de che
 
 ## 12. Registro de procura
 
-**Gravação implementada** (v1.2.0); a leitura virá com o [UC-A18](../02-casos-de-uso/admin/UC-A18-dashboard.md).
+**Implementado** (v1.2.0), lido pelo [UC-A18](../02-casos-de-uso/admin/UC-A18-dashboard.md).
 
 ```
 PK = DEMANDA                    SK = <checkin>#<ulid>     (ulid próprio, sem relação com a reserva)
