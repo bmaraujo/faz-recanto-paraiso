@@ -17,6 +17,7 @@ import { LayoutAdmin } from "./LayoutAdmin";
 import { LinkAdmin } from "./LinkAdmin";
 import { TelaDaFila } from "./TelaDaFila";
 import { TelaDeBloqueios } from "./TelaDeBloqueios";
+import { TelaDePainel } from "./TelaDePainel";
 import { TelaDeReservaManual } from "./TelaDeReservaManual";
 import { TelaDeReservas } from "./TelaDeReservas";
 import { TelaDaCasa, TelaDeNovaCasa } from "./TelaDaCasa";
@@ -119,11 +120,6 @@ function AppComConfig({ config }: { config: ConfigAdmin }) {
     };
   }, [caminho, tentativa, sessao]);
 
-  // `/admin` sozinho não é uma tela: leva à lista de casas.
-  useEffect(() => {
-    if (fase.tipo === "pronto" && rota.nome === "inicio") navegar("/admin/casas", { substituir: true });
-  }, [fase.tipo, rota.nome]);
-
   const contexto: ContextoDoAdmin = useMemo(
     () => ({
       cliente,
@@ -169,6 +165,7 @@ function AppComConfig({ config }: { config: ConfigAdmin }) {
   return (
     <ContextoAdmin.Provider value={contexto}>
       <LayoutAdmin caminho={caminho}>
+        {rota.nome === "inicio" && <TelaDePainel />}
         {rota.nome === "casas" && <TelaDeCasas />}
         {rota.nome === "bloqueios" && <TelaDeBloqueios />}
         {rota.nome === "reservas" && <TelaDeReservas />}

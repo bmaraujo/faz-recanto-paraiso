@@ -125,11 +125,11 @@ describe("entrada no backoffice", () => {
     expect(ir).not.toHaveBeenCalled();
   });
 
-  it("/admin sozinho leva à lista de casas", async () => {
+  it("/admin sozinho abre o dashboard", async () => {
     guardarSessao(["admin"]);
     simularRede({ casas: [CASA] });
-    await montarEEsperar("/admin", () => texto().includes("Casa do Lago"));
-    expect(window.location.pathname).toBe("/admin/casas");
+    await montarEEsperar("/admin", () => raiz.querySelector("#titulo-painel") !== null);
+    expect(window.location.pathname).toBe("/admin");
   });
 
   it("lista vazia explica, não deixa a tela em branco", async () => {

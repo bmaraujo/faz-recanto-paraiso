@@ -10,6 +10,7 @@ export function LayoutAdmin({ caminho, children }: { caminho: string; children: 
   const emBloqueios = caminho === "/admin/bloqueios";
   const emReservas = caminho === "/admin/reservas";
   const emFila = caminho === "/admin/fila";
+  const emInicio = caminho === "/admin" || caminho === "/admin/";
 
   return (
     <>
@@ -17,6 +18,9 @@ export function LayoutAdmin({ caminho, children }: { caminho: string; children: 
         <div class="admin-conteudo admin-cabecalho__interno">
           <span class="admin-cabecalho__marca">Recanto Paraíso <small>Administração</small></span>
           <nav aria-label="Administração">
+            <LinkAdmin para="/admin" atual={emInicio}>
+              Início
+            </LinkAdmin>
             <LinkAdmin para="/admin/casas" atual={emCasas}>
               Casas
             </LinkAdmin>

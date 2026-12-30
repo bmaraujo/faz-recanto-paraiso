@@ -5,10 +5,10 @@
  *
  * Nunca acrescente aqui nome, contato, valor ou um id que ligue o item à reserva.
  */
-import type { TransactWriteCommandInput } from "@aws-sdk/lib-dynamodb";
+import { QueryCommand, type TransactWriteCommandInput } from "@aws-sdk/lib-dynamodb";
 import { ulid } from "ulid";
 
-import { nomeTabela } from "./db";
+import { documentoDb, nomeTabela } from "./db";
 
 export const PARTICAO_DE_PROCURA = "DEMANDA";
 
@@ -19,6 +19,25 @@ export interface Procura {
   tipo: "RESERVA" | "FILA";
   origem: "SITE" | "WHATSAPP" | "MANUAL";
   criadoEm: string;
+}
+
+/** `Query PK = DEMANDA` a partir de um check-in, para o dashboard (UC-A18). Nunca `Scan`. */
+export async function listarProcura(de: string): Promise<Procura[]> {
+  const itens: Procura[] = [];
+  let chave: Record<string, unknown> | undefined;
+  do {
+    const pagina = await documentoDb.send(
+      new QueryCommand({
+        TableName: nomeTabela(),
+        KeyConditionExpression: "PK = :pk AND SK >= :de",
+        ExpressionAttributeValues: { ":pk": PARTICAO_DE_PROCURA, ":de": de },
+        ExclusiveStartKey: chave,
+      }),
+    );
+    itens.push(...((pagina.Items ?? []) as unknown as Procura[]));
+    chave = pagina.LastEvaluatedKey;
+  } while (chave !== undefined);
+  return itens;
 }
 
 export function registroDeProcura(procura: Procura): NonNullable<TransactWriteCommandInput["TransactItems"]>[number] {
