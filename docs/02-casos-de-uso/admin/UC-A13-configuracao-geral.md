@@ -8,6 +8,34 @@
 | Fase | 2 |
 | Relacionados | [02 — Modelo de dados](../../03-tecnico/02-modelo-de-dados.md), [UC-A14](./UC-A14-publicar-site.md), [Política de cancelamento](../../01-negocio/04-politica-de-cancelamento.md) |
 
+**Situação:** implementado em parte (v1.2.0).
+
+### O que a V1 implementa de forma diferente do restante deste documento
+
+O texto abaixo é o desenho completo. Onde ele diverge desta lista, vale a lista.
+
+| Item | V1 |
+|---|---|
+| Campos editáveis | Identidade e contato (inclui `emailContato`), regras de reserva, horários, faixas e taxa de limpeza, textos de privacidade, termos e cancelamento |
+| `textoRegrasGerais` e `faq` | Fora da tela: ainda não há página que os mostre. O que houver no banco é preservado |
+| Publicação (passo 5, RN13, casos 19 e 20) | Não existe: o site lê a API ([ADR-012](../../adr/ADR-012-site-consome-api-viva.md)). Textos aparecem em até 5 min (cache de `config-publica`); regras valem no próximo pedido |
+| Cache de 60 s na Lambda | Sem cache: um `GetItem` por requisição, desprezível no volume atual |
+| Status do SES (E3, `statusSes`) | Fica de fora até o envio de e-mails |
+| Histórico de 5 versões (RN15) e rascunho local | Ficam de fora. Há `versao`, autor e data do último salvamento |
+| Editor com pré-visualização | Campo de texto simples com Markdown |
+| Política de cancelamento | Pode ficar sem faixas até o proprietário definir |
+| Erros | `422 CONFIGURACAO_INVALIDA` com `detalhes.erros[{campo, mensagem}]` |
+| Resposta | `{ "config": {...}, "versao": 1, "avisos": [{campo, mensagem}], "atualizadoEm": "..." }` |
+
+**Textos padrão:** enquanto nada for salvo, privacidade e termos usam os de
+`backend/src/domain/textosPadrao.ts` (controlador e e-mail de contato, **sem documento**: o
+repositório é público). Cancelamento começa vazio. **Não são parecer jurídico** e precisam de
+revisão antes de valerem como definitivos.
+
+**Páginas:** `/privacidade`, `/termos` e `/cancelamento`, com links no rodapé e no formulário de
+pedido. `GET /api/config-publica` acrescenta `privacidadeHtml`, `termosHtml` e `cancelamentoHtml`
+(Markdown convertido e sanitizado no servidor), só quando há texto.
+
 ## Objetivo de negócio
 
 Reunir em um lugar tudo que é global ao negócio e que o proprietário precisa poder

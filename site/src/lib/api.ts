@@ -7,7 +7,7 @@
  * então não há CORS. Em desenvolvimento o servidor do Astro faz o proxy
  * (`PUBLIC_API_PROXY`, ver `astro.config.ts`) ou, sem AWS, responde o mock.
  */
-import type { CasaPublicaDetalhe, CasaPublicaResumo, ConfigGeralPublica, Cotacao } from "@recanto/shared";
+import type { CasaPublicaDetalhe, CasaPublicaResumo, ConfigPublicaResposta, Cotacao } from "@recanto/shared";
 
 /** Nada de spinner infinito: passou disso, o usuário vê o erro e pode tentar de novo. */
 export const TIMEOUT_MS = 10_000;
@@ -120,15 +120,15 @@ export function obterCasa(slug: string): Promise<CasaPublicaDetalhe> {
   return pedirJson<CasaPublicaDetalhe>(`/api/casas/${encodeURIComponent(slug)}`);
 }
 
-let configEmAndamento: Promise<ConfigGeralPublica> | undefined;
+let configEmAndamento: Promise<ConfigPublicaResposta> | undefined;
 
 /**
  * A configuração pública muda raramente e várias ilhas a pedem na mesma página
  * (botão de WhatsApp, rodapé): uma única requisição serve a todas. Falha não fica
  * em cache, para a próxima tentativa poder dar certo.
  */
-export function obterConfigPublica(): Promise<ConfigGeralPublica> {
-  configEmAndamento ??= pedirJson<ConfigGeralPublica>("/api/config-publica").catch((erro: unknown) => {
+export function obterConfigPublica(): Promise<ConfigPublicaResposta> {
+  configEmAndamento ??= pedirJson<ConfigPublicaResposta>("/api/config-publica").catch((erro: unknown) => {
     configEmAndamento = undefined;
     throw erro;
   });

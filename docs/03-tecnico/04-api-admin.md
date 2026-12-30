@@ -92,7 +92,7 @@ idempotente e aceita `{ "enviarEmail": false }`. O detalhe de uma reserva `SOLIC
 ### Configuração, publicação, relatório, iCal
 | Método | Rota | UC |
 |---|---|---|
-| GET / PUT | `/api/admin/config` | [A13](../02-casos-de-uso/admin/UC-A13-configuracao-geral.md) |
+| GET / PUT | `/api/admin/config` | [A13](../02-casos-de-uso/admin/UC-A13-configuracao-geral.md) (**implementado**: `409 CONFLITO_VERSAO`, `422 CONFIGURACAO_INVALIDA`) |
 | POST | `/api/admin/publicar` | [A14](../02-casos-de-uso/admin/UC-A14-publicar-site.md) |
 | GET | `/api/admin/publicar/status` | A14 |
 | GET | `/api/admin/relatorio?ano=&mes=&casaId=` | [A15](../02-casos-de-uso/admin/UC-A15-relatorio-ocupacao.md) |

@@ -8,6 +8,7 @@
  * Uma rota por entrega:
  *
  * - `POST /api/admin/casas` — UC-A02
+ * - `GET`/`PUT /api/admin/config` — UC-A13
  * - `POST /api/admin/reservas`, `PUT /api/admin/reservas/{id}` — UC-A11 (reserva manual)
  * - `PUT /api/admin/casas/{casaId}` — UC-A02
  * - `POST /api/admin/casas/{casaId}/status` — UC-A02
@@ -66,6 +67,7 @@ import {
   recusarReservaHandler,
   removerEntradaDaFilaHandler,
 } from "./admin-reservas";
+import { obterConfigHandler, salvarConfigHandler } from "./admin-config";
 import { criarReservaManualHandler, editarReservaHandler } from "./admin-reserva-manual";
 import { criarBloqueioHandler, listarBloqueiosHandler, removerBloqueioHandler } from "./admin-bloqueios";
 import { avaliarCompletudeParaAtivar, ehEdicaoDeSlugPermitida } from "../domain/casas";
@@ -136,6 +138,8 @@ export async function handler(
       if (metodo === "GET") return await listarBloqueiosHandler(evento);
     }
 
+    if (metodo === "GET" && caminho === "/api/admin/config") return await obterConfigHandler();
+    if (metodo === "PUT" && caminho === "/api/admin/config") return await salvarConfigHandler(evento, identidade);
     if (metodo === "GET" && caminho === "/api/admin/reservas") return await listarReservasHandler(evento);
     if (metodo === "POST" && caminho === "/api/admin/reservas") return await criarReservaManualHandler(evento, identidade);
     if (metodo === "GET" && caminho === "/api/admin/fila") return await listarFilaAdminHandler(evento);

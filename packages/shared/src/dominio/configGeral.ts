@@ -72,6 +72,13 @@ export type ConfigGeralPublica = Pick<
   | "faq"
 >;
 
+/** O que o site recebe: os campos públicos e os textos legais já convertidos em HTML seguro. */
+export type ConfigPublicaResposta = ConfigGeralPublica & {
+  privacidadeHtml?: string;
+  termosHtml?: string;
+  cancelamentoHtml?: string;
+};
+
 /**
  * Projeta para os campos públicos — **allowlist**, não denylist (UC-A13,
  * "armadilha" 3): lista o que pode sair, não o que não pode. Um campo novo

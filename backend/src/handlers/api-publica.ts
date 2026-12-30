@@ -277,7 +277,15 @@ async function respostaCotacao(
  */
 async function respostaConfigPublica(): Promise<APIGatewayProxyStructuredResultV2> {
   const configGeral = await obterConfigGeral();
-  return respostaJson(200, projetarConfigGeralPublica(configGeral), {
+  const publica = projetarConfigGeralPublica(configGeral);
+  const html = (chave: "privacidadeHtml" | "termosHtml" | "cancelamentoHtml", texto: string) =>
+    texto.trim() === "" ? {} : { [chave]: renderizarMarkdownSeguro(texto) };
+  return respostaJson(200, {
+    ...publica,
+    ...html("privacidadeHtml", publica.textoPrivacidade),
+    ...html("termosHtml", publica.textoTermos),
+    ...html("cancelamentoHtml", publica.textoCancelamento),
+  }, {
     "cache-control": "public, max-age=300",
   });
 }

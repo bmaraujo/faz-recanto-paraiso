@@ -69,6 +69,7 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 47 | 2026-12-29 | 1 | — (infra, site) | **Node 24 e Astro 7** (issue #26): versão do Node única em `.nvmrc` (usada pelo CI e pelo deploy), Lambdas em `nodejs24.x`, `astro` 7, `@astrojs/preact` 6, `sharp` 0.35. `compressHTML: true` mantém os espaços entre elementos inline (o padrão novo colava os links da home). Texto das 7 páginas geradas idêntico ao anterior. O `npm audit` não acusa mais advisories do próprio `astro` nem do `sharp` da raiz; restam alertas transitivos |
 | 48 | 2026-12-30 | 1 | UC-A18 | **Dashboard do administrador especificado** (pedido do proprietário): novo UC na Fase 1, que substitui o painel do UC-A06. Inclui um registro anônimo de procura, para o histórico não se perder com o `ttl`. A **reserva manual (UC-A11) passa da Fase 3 para a Fase 1**, sem e-mail. **Só documentação** | _pendente_ |
 | 49 | 2026-12-30 | 1 | UC-A11, UC-A18 | **Reserva manual** (primeira entrega da v1.2.0): `POST` e `PUT /api/admin/reservas`, telas `/admin/reservas/nova` e `/admin/reservas/:id`, edição atômica de datas. **Registro anônimo de procura** gravado em pedido, fila e reserva manual; a `api-publica` passa a escrever também em `DEMANDA`. Testes: shared 363, backend 346 + 199 de integração, infra 138, site 692. **Não visto num navegador; não implantado** | _pendente_ |
+| 50 | 2026-12-30 | 2 | UC-A13 | **Configuração geral** (v1.2.0): `GET`/`PUT /api/admin/config`, tela `/admin/config`, páginas `/privacidade`, `/termos` e `/cancelamento`, links no rodapé e no formulário. Textos padrão de privacidade e termos, sem revisão jurídica; política de cancelamento pendente do proprietário. Testes: shared 363, backend 346 + 208 de integração, infra 138, site 697. **Não visto num navegador; não implantado** | _pendente_ |
 
 **Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
 As entregas 27, 28 e 29 estão em branches próprias, empilhadas (28 nasce de
@@ -750,6 +751,7 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
 132. **Reserva manual não segue as regras de venda do site.** Ignora antecedência, janela e mínimo de noites (o negócio já foi fechado), mas mantém capacidade, 60 noites e a mesma condição de noite livre: não atropela um pedido válido.
 133. **UC-A11 sem calendário no formulário, sem rascunho e sem criar como `SOLICITADA`.** Ficam para depois; o conflito aparece no envio. As diferenças estão no próprio UC.
 134. **v1.2.0 = UC-A11, UC-A13 e UC-A18**, um PR por caso de uso; e-mails na versão seguinte.
+135. **UC-A13 na V1 sem histórico de versões, status do SES, FAQ e regras gerais.** As diferenças estão no próprio UC.
 
 ## Questões abertas para a próxima entrega
 

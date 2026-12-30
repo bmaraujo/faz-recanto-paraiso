@@ -198,7 +198,7 @@ abaixo) a fila pode ser construída e testada, **mas não lançada com hóspedes
 
 | # | Item | Bloqueia |
 |---|---|---|
-| 9.1 | **Nome e CNPJ/CPF do controlador** | Fase 2 |
+| 9.1 | **Nome e CNPJ/CPF do controlador**: nome e e-mail definidos em 2026-12-30; o documento não entra no repositório | Fase 2 |
 | 9.2 | Endereço do controlador | Fase 2 |
 | 9.3 | E-mail do encarregado (DPO) | Fase 2 |
 | 9.4 | **Política de privacidade revisada por advogado** | Fase 2 |

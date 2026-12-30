@@ -1,0 +1,11 @@
+---
+import Base from "../../layouts/Base.astro";
+import { TextoLegal } from "../../components/publico/TextoLegal";
+---
+
+<Base titulo="Política de cancelamento | Recanto Paraíso" descricao="Como funcionam os cancelamentos no Recanto Paraíso.">
+  <section class="secao conteudo">
+    <h1>Política de cancelamento</h1>
+    <TextoLegal client:only="preact" pagina="cancelamento" />
+  </section>
+</Base>

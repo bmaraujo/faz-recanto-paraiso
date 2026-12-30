@@ -39,6 +39,7 @@ import {
   type StatusCasa,
 } from "@recanto/shared";
 
+import { PRIVACIDADE_PADRAO, TERMOS_PADRAO } from "../domain/textosPadrao";
 import { ErroHttp } from "./erros";
 
 const NOME_TABELA_PADRAO = "recanto-paraiso-dev";
@@ -691,8 +692,8 @@ const CONFIG_GERAL_PADRAO: ConfigGeral = {
   faixasCancelamento: [],
   devolveTaxaLimpeza: false,
   textoCancelamento: "",
-  textoPrivacidade: "",
-  textoTermos: "",
+  textoPrivacidade: PRIVACIDADE_PADRAO,
+  textoTermos: TERMOS_PADRAO,
   textoRegrasGerais: "",
   faq: [],
 };
@@ -704,11 +705,52 @@ const CONFIG_GERAL_PADRAO: ConfigGeral = {
  * leem daqui, cada um usando só os campos que precisa.
  */
 export async function obterConfigGeral(): Promise<ConfigGeral> {
+  return (await obterConfigGeralVersionada()).config;
+}
+
+export interface ConfigGeralVersionada {
+  config: ConfigGeral;
+  /** `0` enquanto nada foi salvo. */
+  versao: number;
+  atualizadoEm?: string;
+}
+
+export async function obterConfigGeralVersionada(): Promise<ConfigGeralVersionada> {
   const resultado = await documentoDb.send(
     new GetCommand({ TableName: nomeTabela(), Key: { PK: "CONFIG", SK: "GERAL" } }),
   );
 
-  return { ...CONFIG_GERAL_PADRAO, ...(resultado.Item as Partial<ConfigGeral> | undefined) };
+  const salvo = { ...(resultado.Item ?? {}) } as Record<string, unknown>;
+  const { versao, atualizadoEm } = salvo;
+  for (const chave of ["PK", "SK", "versao", "atualizadoEm", "atualizadoPor"]) delete salvo[chave];
+  return {
+    config: { ...CONFIG_GERAL_PADRAO, ...(salvo as Partial<ConfigGeral>) },
+    versao: typeof versao === "number" ? versao : 0,
+    ...(typeof atualizadoEm === "string" ? { atualizadoEm } : {}),
+  };
+}
+
+/** `false` se alguém salvou depois da versão lida (E13). */
+export async function salvarConfigGeral(
+  config: ConfigGeral,
+  versaoLida: number,
+  autor: string,
+  agoraIso: string,
+): Promise<boolean> {
+  try {
+    await documentoDb.send(
+      new PutCommand({
+        TableName: nomeTabela(),
+        Item: { PK: "CONFIG", SK: "GERAL", ...config, versao: versaoLida + 1, atualizadoPor: autor, atualizadoEm: agoraIso },
+        ConditionExpression: versaoLida === 0 ? "attribute_not_exists(versao)" : "versao = :versao",
+        ...(versaoLida === 0 ? {} : { ExpressionAttributeValues: { ":versao": versaoLida } }),
+      }),
+    );
+    return true;
+  } catch (erro) {
+    if ((erro as { name?: string }).name === "ConditionalCheckFailedException") return false;
+    throw erro;
+  }
 }
 
 /**
