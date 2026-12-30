@@ -15,14 +15,14 @@
     "publicar": "bash scripts/publicar.sh"
   },
   "dependencies": {
-    "@astrojs/preact": "^5.1.5",
+    "@astrojs/preact": "^6.1.7",
     "@recanto/shared": "*",
-    "astro": "^6.4.8",
+    "astro": "^7.5.4",
     "preact": "^10.29.8"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "happy-dom": "^21.0.4",
-    "sharp": "^0.34.5"
+    "sharp": "^0.35.6"
   }
 }

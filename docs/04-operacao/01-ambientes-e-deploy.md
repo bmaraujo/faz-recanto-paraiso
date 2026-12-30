@@ -26,6 +26,11 @@
 > `--context stage=` obrigatório (sem padrão), `--require-approval broadening` em
 > `prod`, `RETAIN` + deletion protection na tabela de produção.
 
+## Versão do Node
+
+**Node 24**, definida em [`.nvmrc`](../../.nvmrc) — o CI e o deploy leem o mesmo arquivo, e as
+Lambdas rodam em `nodejs24.x`. O Astro 7 não funciona abaixo do 22.23.4.
+
 ## Pré-requisitos (uma vez por conta)
 
 ```bash

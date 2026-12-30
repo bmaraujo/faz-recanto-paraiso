@@ -45,7 +45,7 @@ export class LambdaNode extends lambda.Function {
     });
 
     super(scope, id, {
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64, // Graviton: ~20% mais barato
       code: lambda.Code.fromAsset(props.diretorioDist),
       handler: `${props.nomeArquivo}.handler`,

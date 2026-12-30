@@ -65,7 +65,8 @@ projeto). Sem isso, a única forma de saber "o que já existe" é reler código 
 | 43 | 2026-12-25 | 2 | UC-P04, P06, P07, P09, A07, A08, A09, A17 | **Pedido pelo WhatsApp, calendário de três estados, fila de espera e aceite pelo admin — sem e-mail** ([ADR-014](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md)). **Backend:** `POST /api/solicitacoes` (canal `SITE`/`WHATSAPP`, cotação recalculada no servidor, prazo 48 h cortado 12 h antes do check-in, transação reserva + noites + contador), `GET`/`POST .../cancelar` por token; `GET .../disponibilidade` devolve `noitesOcupadas` e `noitesReservadas`; `POST /api/fila`, `GET`/`POST .../cancelar`; promoção por ordem de chegada; admin: listar, detalhar, confirmar (com desconto), recusar, cancelar, estender prazo, listar e remover da fila. **Site:** calendário com três estados, formulário que reserva e abre o WhatsApp (o link sem reserva continua se a API falhar), entrada na fila, páginas `/reserva/` e `/fila/` (noindex, sem `Referer`), telas `/admin/reservas` e `/admin/fila`. **Infra:** a `api-publica` passa a escrever, só em `RESERVA#`, `OCUPACAO#`, `ESPERA#` e `ANTIABUSO#` (`dynamodb:LeadingKeys`). **Fora (de propósito):** e-mails, `cron-diario`, reserva manual (A11), pagamento (A10), agenda/painel (A06). Testes: shared 337, backend 346 + 184 de integração (corrida de 8 pedidos e de 5 cliques de confirmação, promoção concorrente), infra 130, site 678. **Não visto num navegador; não implantado (a API do `dev` ainda não tem as rotas novas)** | _pendente_ |
 | 44 | 2026-12-28 | 1 | UC-A02, UC-P01 | Novas comodidades na lista fechada: **Ventilador** (`VENTILADOR`) e **Ventilador de teto** (`VENTILADOR_DE_TETO`), independentes entre si e de `AR_CONDICIONADO`. Sem migração de dados. **Não implantado** (exige backend e site juntos, pois o servidor valida a lista) | _pendente_ |
 | 45 | 2026-12-29 | 1 | — (infra) | **Primeiro deploy de `prod`**: as seis stacks implantadas à mão (inclui a `cicd`, que cria a role do workflow), variável `AWS_ROLE_ARN` no Environment `prod` e revisor obrigatório ativado. O job de `prod` da release `v1.0.0` falhava por não haver role nem variável. `siteUrl` de `prod` passa a ser a URL do CloudFront (era um placeholder, o que quebrava o login do admin); entra na release seguinte | _pendente_ |
-| 46 | 2026-12-29 | 1 | — (infra) | **Domínio próprio**: `dominio`/`zonaId`/`certificadoArn` na configuração, stacks `dns` (zona, implantada) e `certificado` (`us-east-1`), aliases e redirecionamento `www` para a raiz na `cdn`, registros `A`/`AAAA`. Certificado emitido e `CERTIFICADO_ARN` preenchido. **Falta**: release e registros DNS | _pendente_ |
+| 46 | 2026-12-29 | 1 | — (infra) | **Domínio próprio**: `dominio`/`zonaId`/`certificadoArn` na configuração, stacks `dns` (zona, implantada) e `certificado` (`us-east-1`), aliases e redirecionamento `www` para a raiz na `cdn`, registros `A`/`AAAA`. Certificado emitido e `CERTIFICADO_ARN` preenchido. Release `v1.0.1` em `prod` e registros DNS criados: **no ar** em `https://fazendarecantodoparaiso.com.br` | _pendente_ |
+| 47 | 2026-12-29 | 1 | — (infra, site) | **Node 24 e Astro 7** (issue #26): versão do Node única em `.nvmrc` (usada pelo CI e pelo deploy), Lambdas em `nodejs24.x`, `astro` 7, `@astrojs/preact` 6, `sharp` 0.35. `compressHTML: true` mantém os espaços entre elementos inline (o padrão novo colava os links da home). Texto das 7 páginas geradas idêntico ao anterior. O `npm audit` não acusa mais advisories do próprio `astro` nem do `sharp` da raiz; restam alertas transitivos |
 
 **Estado em `main` agora:** `0ac79f8` (merge do PR #18, registro de foto).
 As entregas 27, 28 e 29 estão em branches próprias, empilhadas (28 nasce de
@@ -147,7 +148,7 @@ Route 53, CloudFront Function, OAC — depende da pendência de domínio, 8.1);
 
 ### `site/` — 678 testes
 
-Astro 6 (estático) + ilhas Preact, CSS com custom properties, fonte do sistema,
+Astro 7 (estático) + ilhas Preact, CSS com custom properties, fonte do sistema,
 zero script de terceiro. `lib/` concentra a lógica testável: `api.ts` (cliente
 com timeout de 10 s, erros classificados, mock), `rotas.ts` (reescrita
 `/casas/<slug>` → shell), `whatsapp.ts`, `rotulos.ts`, `formato.ts`, `vitrine.ts`.
@@ -686,12 +687,9 @@ perderem — se um dia pesarem o suficiente, promovem-se a ADR.
     decisão do proprietário. Corta o pipeline `publicar-conteudo`; custa SEO/Open
     Graph por casa e a vitrine fica vazia com a API fora do ar. Documentos 09, 11,
     UC-A14, UC-P01, fases e ADR-001/009 foram anotados.
-76. **Astro 6, não 7.** O Astro 7 exige Node ≥ 22.23.4 e a máquina tem 22.15.1.
-    Consequência: o `npm audit` mostra `astro` (crítico) e `sharp` (alto) sem
-    correção até migrar para o 7 (rastreado na issue #26; os advisories são de
-    recursos que o site não usa, conferido por `grep`). Os alertas de `vite` e `cross-spawn` já existiam
-    no `main` e não são desta entrega. Não usar `npm audit fix`: ele subiu o
-    `aws-cdk-lib` (2.273 → 2.279) e quebrou o snapshot da infra.
+76. **(Superada em 2026-12-29, entrega 47) Astro 6, não 7**, porque o Node da máquina não
+    atendia o Astro 7. Continua valendo: não usar `npm audit fix` sem revisar o resultado, pois
+    ele já subiu o `aws-cdk-lib` e quebrou o snapshot da infra.
 77. **Detalhe da casa = um shell reescrito.** `/casas/<slug>` → `/detalhe-da-casa/`
     por `reescreverRota` (função pura). Em desenvolvimento vale por um plugin do
     Vite; **em produção depende de uma CloudFront Function que ainda não existe**
