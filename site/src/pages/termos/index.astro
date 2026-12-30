@@ -1,0 +1,11 @@
+---
+import Base from "../../layouts/Base.astro";
+import { TextoLegal } from "../../components/publico/TextoLegal";
+---
+
+<Base titulo="Termos de uso | Recanto Paraíso" descricao="Condições de uso do site do Recanto Paraíso.">
+  <section class="secao conteudo">
+    <h1>Termos de uso</h1>
+    <TextoLegal client:only="preact" pagina="termos" />
+  </section>
+</Base>

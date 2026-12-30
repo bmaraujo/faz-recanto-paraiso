@@ -311,7 +311,10 @@ PK = CONFIG    SK = GERAL
   "textoCancelamento": "...markdown...",
   "textoPrivacidade": "...markdown...",
   "textoTermos": "...markdown...",
-  "faq": [{ "pergunta": "...", "resposta": "..." }]
+  "faq": [{ "pergunta": "...", "resposta": "..." }],
+  "versao": 1,
+  "atualizadoPor": "<sub do admin>",
+  "atualizadoEm": "2026-12-30T12:00:00-03:00"
 }
 ```
 

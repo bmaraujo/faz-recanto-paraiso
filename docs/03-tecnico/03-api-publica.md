@@ -385,7 +385,8 @@ END:VCALENDAR
 ## `GET /api/config-publica`
 
 **Cache:** 300 s. Só os campos públicos listados em
-[02 — modelo de dados](./02-modelo-de-dados.md#7-configuração-geral).
+[02 — modelo de dados](./02-modelo-de-dados.md#7-configuração-geral). Quando há texto, vêm também
+`privacidadeHtml`, `termosHtml` e `cancelamentoHtml`, já sanitizados.
 
 ---
 

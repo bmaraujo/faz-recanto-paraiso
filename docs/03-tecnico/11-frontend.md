@@ -144,7 +144,7 @@ SPA em Preact, carregada por um `index.html` em `/admin/`, com roteamento client
 | Bloqueios | `/admin/bloqueios` | [A05](../02-casos-de-uso/admin/UC-A05-gerenciar-bloqueios.md) |
 | Fila de espera (**implementada**) | `/admin/fila` | [A17](../02-casos-de-uso/admin/UC-A17-gerenciar-fila-de-espera.md) |
 | E-mails | `/admin/emails` | [A12](../02-casos-de-uso/admin/UC-A12-editar-templates-email.md) |
-| Configuração | `/admin/config` | [A13](../02-casos-de-uso/admin/UC-A13-configuracao-geral.md) |
+| Configuração (**implementada**) | `/admin/config` | [A13](../02-casos-de-uso/admin/UC-A13-configuracao-geral.md) |
 | Relatório | `/admin/relatorio` | [A15](../02-casos-de-uso/admin/UC-A15-relatorio-ocupacao.md) |
 | Canais externos | `/admin/canais` | [A16](../02-casos-de-uso/admin/UC-A16-sincronizar-ical.md) |
 | Callback do login | `/admin/callback` | [A01](../02-casos-de-uso/admin/UC-A01-autenticar.md) |
@@ -255,6 +255,9 @@ timeout (10 s) → mesma mensagem; nunca spinner infinito
 O caso `409` é o mais importante: com um único admin que pode ter duas abas abertas,
 "o estado mudou" é o conflito real do dia a dia, e precisa ser explicado, não só
 sinalizado.
+
+**Páginas legais (implementadas):** `/privacidade`, `/termos` e `/cancelamento`, estáticas, com o texto
+vindo de `GET /api/config-publica` ([UC-A13](../02-casos-de-uso/admin/UC-A13-configuracao-geral.md)).
 
 ## Performance e SEO
 

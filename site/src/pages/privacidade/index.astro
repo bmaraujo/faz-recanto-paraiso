@@ -1,0 +1,11 @@
+---
+import Base from "../../layouts/Base.astro";
+import { TextoLegal } from "../../components/publico/TextoLegal";
+---
+
+<Base titulo="Política de privacidade | Recanto Paraíso" descricao="Como o Recanto Paraíso trata os seus dados.">
+  <section class="secao conteudo">
+    <h1>Política de privacidade</h1>
+    <TextoLegal client:only="preact" pagina="privacidade" />
+  </section>
+</Base>

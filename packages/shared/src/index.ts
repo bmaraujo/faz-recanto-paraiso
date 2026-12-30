@@ -21,3 +21,4 @@ export * from "./schemas/bloqueio";
 export * from "./schemas/solicitacao";
 export * from "./schemas/reservaAdmin";
 export * from "./schemas/reservaManual";
+export * from "./schemas/configGeral";

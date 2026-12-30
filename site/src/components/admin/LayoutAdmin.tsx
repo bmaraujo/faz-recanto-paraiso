@@ -10,6 +10,7 @@ export function LayoutAdmin({ caminho, children }: { caminho: string; children: 
   const emBloqueios = caminho === "/admin/bloqueios";
   const emReservas = caminho === "/admin/reservas";
   const emFila = caminho === "/admin/fila";
+  const emConfig = caminho === "/admin/config";
 
   return (
     <>
@@ -28,6 +29,9 @@ export function LayoutAdmin({ caminho, children }: { caminho: string; children: 
             </LinkAdmin>
             <LinkAdmin para="/admin/bloqueios" atual={emBloqueios}>
               Bloqueios
+            </LinkAdmin>
+            <LinkAdmin para="/admin/config" atual={emConfig}>
+              Configuração
             </LinkAdmin>
           </nav>
           <div class="admin-cabecalho__conta">

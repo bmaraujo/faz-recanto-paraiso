@@ -406,6 +406,9 @@ describe("GET /api/config-publica", () => {
         "textoPrivacidade",
         "textoRegrasGerais",
         "textoTermos",
+        "cancelamentoHtml",
+        "privacidadeHtml",
+        "termosHtml",
         "whatsapp",
       ].sort(),
     );

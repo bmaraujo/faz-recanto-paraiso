@@ -265,7 +265,17 @@ export function PedidoDeReserva(props: Props) {
         </label>
         {erros.aceite !== undefined && <small class="campo__ajuda campo__ajuda--alerta" role="alert">{erros.aceite}</small>}
 
-        <p class="campo__ajuda">Usamos seu contato só para tratar desta reserva. Não há cobrança neste site.</p>
+        <p class="campo__ajuda">
+          Usamos seu contato só para tratar desta reserva. Não há cobrança neste site. Leia a{" "}
+          <a href="/privacidade" target="_blank" rel="noopener">
+            política de privacidade
+          </a>{" "}
+          e os{" "}
+          <a href="/termos" target="_blank" rel="noopener">
+            termos de uso
+          </a>
+          .
+        </p>
 
         <button type="submit" class="botao botao--grande" disabled={enviando}>
           {enviando ? "Enviando…" : modoAtual === "FILA" ? "Entrar na fila" : "Reservar e abrir o WhatsApp"}

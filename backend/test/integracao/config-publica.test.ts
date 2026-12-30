@@ -6,6 +6,8 @@ import { PutCommand } from "@aws-sdk/lib-dynamodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 // Nome próprio: ver o mesmo comentário em test/integracao/disponibilidade.test.ts.
+import { PRIVACIDADE_PADRAO, TERMOS_PADRAO } from "../../src/domain/textosPadrao";
+import { renderizarMarkdownSeguro } from "../../src/lib/markdown";
 process.env.TABELA = "recanto-paraiso-test-config-publica";
 
 import { handler } from "../../src/handlers/api-publica";
@@ -44,10 +46,12 @@ describe("GET /api/config-publica (integração)", () => {
       faixasCancelamento: [],
       devolveTaxaLimpeza: false,
       textoCancelamento: "",
-      textoPrivacidade: "",
-      textoTermos: "",
+      textoPrivacidade: PRIVACIDADE_PADRAO,
+      textoTermos: TERMOS_PADRAO,
       textoRegrasGerais: "",
       faq: [],
+      privacidadeHtml: renderizarMarkdownSeguro(PRIVACIDADE_PADRAO),
+      termosHtml: renderizarMarkdownSeguro(TERMOS_PADRAO),
     });
   });
 

@@ -196,7 +196,8 @@ envolvem terceiros fora do Brasil ainda que nós não transfiramos dado pessoal 
 ## Política de privacidade — conteúdo obrigatório
 
 A página `/privacidade` ([UC-A13](../02-casos-de-uso/admin/UC-A13-configuracao-geral.md))
-precisa conter, em linguagem simples:
+precisa conter, em linguagem simples (há um texto padrão implementado, ainda **sem revisão
+jurídica**, sem documento nem endereço do controlador):
 
 - [ ] Quem é o controlador (nome, CNPJ/CPF, endereço)
 - [ ] Contato do encarregado (e-mail)
@@ -205,7 +206,7 @@ precisa conter, em linguagem simples:
 - [ ] A base legal de cada tratamento
 - [ ] Por quanto tempo cada dado é guardado
 - [ ] Com quem é compartilhado (lista de operadores)
-- [ ] **Que os dados ficam em servidores nos Estados Unidos**
+- [ ] **Que os dados ficam em servidores no Brasil (São Paulo)** ([ADR-011](../adr/ADR-011-regiao-sa-east-1.md))
 - [ ] Os direitos do titular e como exercê-los
 - [ ] Que não há cookies de rastreamento
 - [ ] Que o pagamento acontece fora do site e nenhum dado financeiro do titular é coletado

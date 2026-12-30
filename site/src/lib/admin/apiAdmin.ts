@@ -11,6 +11,7 @@
 import type { Casa, Foto, ResumoAdminDaCasa, StatusCasa } from "@recanto/shared";
 import type { CasaEntrada } from "@recanto/shared/casa-schema";
 
+import type { AvisoDeConfig, ConfigGeralEditavel, ConfigGeralEntrada } from "@recanto/shared/config-schema";
 import type { ConfigPrecos, Cotacao } from "@recanto/shared/precos";
 import type { CanalDeVenda } from "@recanto/shared/reserva-manual";
 import type { ReservaManualEntrada } from "@recanto/shared/reserva-manual-schema";
@@ -249,6 +250,12 @@ export interface ResultadoDeAcaoNaReserva {
   filaParaAvisar?: number;
 }
 
+export interface ConfigDoAdmin {
+  config: ConfigGeralEditavel;
+  versao: number;
+  avisos: AvisoDeConfig[];
+}
+
 type Metodo = "GET" | "POST" | "PUT" | "DELETE";
 
 function caminhoDaReserva(reservaId: string): string {
@@ -365,6 +372,14 @@ export class ClienteAdmin {
     const dados = await this.chamar<{ reservas?: unknown }>("GET", `/api/admin/reservas${consulta}`);
     if (!Array.isArray(dados.reservas)) throw new ErroAdmin("SERVIDOR");
     return dados.reservas as ReservaDoAdmin[];
+  }
+
+  async obterConfig(): Promise<ConfigDoAdmin> {
+    return this.chamar("GET", "/api/admin/config");
+  }
+
+  async salvarConfig(entrada: ConfigGeralEntrada): Promise<ConfigDoAdmin> {
+    return this.chamar("PUT", "/api/admin/config", entrada);
   }
 
   async obterReserva(reservaId: string): Promise<ReservaDoAdmin> {

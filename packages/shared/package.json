@@ -21,7 +21,8 @@
     "./disponibilidade": "./src/dominio/disponibilidade.ts",
     "./precos-publicos": "./src/dominio/precosPublicos.ts",
     "./reserva-manual": "./src/dominio/reservaManual.ts",
-    "./reserva-manual-schema": "./src/schemas/reservaManual.ts"
+    "./reserva-manual-schema": "./src/schemas/reservaManual.ts",
+    "./config-schema": "./src/schemas/configGeral.ts"
   },
   "scripts": {
     "test": "vitest run",
