@@ -135,9 +135,9 @@ SPA em Preact, carregada por um `index.html` em `/admin/`, com roteamento client
 |---|---|---|
 | Dashboard (**especificado**; hoje `/admin` leva à lista de casas) | `/admin` | [A18](../02-casos-de-uso/admin/UC-A18-dashboard.md) |
 | Agenda (calendário) | `/admin/agenda` | A06 |
-| Reservas (lista, **implementada**: abas, confirmar, recusar, cancelar, estender prazo; sem rota de detalhe na V1) | `/admin/reservas` | A07, A08, A09 |
-| Reserva (detalhe) | `/admin/reservas/:id` | A07, A08, A09, A10 |
-| Nova reserva manual | `/admin/reservas/nova` | [A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md) |
+| Reservas (lista, **implementada**: abas, confirmar, recusar, cancelar, estender prazo; com **Nova reserva** e **Editar**) | `/admin/reservas` | A07, A08, A09 |
+| Editar reserva (**implementada**; o detalhe completo fica para depois) | `/admin/reservas/:id` | [A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md) |
+| Nova reserva manual (**implementada**) | `/admin/reservas/nova` | [A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md) |
 | Casas (lista) | `/admin/casas` | [A02](../02-casos-de-uso/admin/UC-A02-gerenciar-casas.md) |
 | Casa (nova) | `/admin/casas/nova` | A02 |
 | Casa (editar) | `/admin/casas/:id` | A02, A03, A04 |

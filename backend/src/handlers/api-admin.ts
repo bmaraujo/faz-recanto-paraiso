@@ -8,6 +8,7 @@
  * Uma rota por entrega:
  *
  * - `POST /api/admin/casas` — UC-A02
+ * - `POST /api/admin/reservas`, `PUT /api/admin/reservas/{id}` — UC-A11 (reserva manual)
  * - `PUT /api/admin/casas/{casaId}` — UC-A02
  * - `POST /api/admin/casas/{casaId}/status` — UC-A02
  * - `GET /api/admin/casas`, `GET /api/admin/casas/{casaId}` — UC-A02
@@ -65,6 +66,7 @@ import {
   recusarReservaHandler,
   removerEntradaDaFilaHandler,
 } from "./admin-reservas";
+import { criarReservaManualHandler, editarReservaHandler } from "./admin-reserva-manual";
 import { criarBloqueioHandler, listarBloqueiosHandler, removerBloqueioHandler } from "./admin-bloqueios";
 import { avaliarCompletudeParaAtivar, ehEdicaoDeSlugPermitida } from "../domain/casas";
 import { formatarInstanteIso, hojeEmSaoPaulo } from "../domain/datas";
@@ -135,6 +137,7 @@ export async function handler(
     }
 
     if (metodo === "GET" && caminho === "/api/admin/reservas") return await listarReservasHandler(evento);
+    if (metodo === "POST" && caminho === "/api/admin/reservas") return await criarReservaManualHandler(evento, identidade);
     if (metodo === "GET" && caminho === "/api/admin/fila") return await listarFilaAdminHandler(evento);
 
     const acaoMatch = metodo === "POST" ? ROTA_RESERVA_ACAO.exec(caminho) : null;
@@ -153,6 +156,8 @@ export async function handler(
     }
     const reservaMatch = metodo === "GET" ? ROTA_RESERVA_POR_ID.exec(caminho) : null;
     if (reservaMatch !== null) return await obterReservaAdminHandler(reservaMatch[1] as string);
+    const edicaoMatch = metodo === "PUT" ? ROTA_RESERVA_POR_ID.exec(caminho) : null;
+    if (edicaoMatch !== null) return await editarReservaHandler(edicaoMatch[1] as string, evento, identidade);
     const filaMatch = metodo === "DELETE" ? ROTA_FILA_POR_ID.exec(caminho) : null;
     if (filaMatch !== null) return await removerEntradaDaFilaHandler(filaMatch[1] as string);
 

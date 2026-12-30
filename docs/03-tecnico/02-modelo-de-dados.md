@@ -410,7 +410,7 @@ GSI1PK = ESPERA#<casaId>        GSI1SK = <criadoEm>#<esperaId>     (ordem de che
 
 ## 12. Registro de procura
 
-**Especificado, ainda não implementado** ([UC-A18](../02-casos-de-uso/admin/UC-A18-dashboard.md)).
+**Gravação implementada** (v1.2.0); a leitura virá com o [UC-A18](../02-casos-de-uso/admin/UC-A18-dashboard.md).
 
 ```
 PK = DEMANDA                    SK = <checkin>#<ulid>     (ulid próprio, sem relação com a reserva)
@@ -424,7 +424,8 @@ PK = DEMANDA                    SK = <checkin>#<ulid>     (ulid próprio, sem re
 | `origem` | `SITE \| WHATSAPP \| MANUAL` | |
 | `criadoEm` | ISO datetime | |
 
-Gravado na mesma transação do pedido, da reserva manual ou da entrada na fila. **Sem `ttl` e sem dado pessoal**:
+Gravado na mesma transação do pedido (site ou WhatsApp), da reserva manual ou da entrada na fila.
+Promoção da fila e edição de reserva não gravam de novo. **Sem `ttl` e sem dado pessoal**:
 é o que mantém o histórico depois que o pedido expira. Leitura por `Query PK=DEMANDA`, com
 intervalo no `SK`.
 

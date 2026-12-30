@@ -27,6 +27,7 @@ import {
 } from "../domain/reservas";
 import { consultarOcupacoesDetalhadas } from "./bloqueios";
 import { chaveOcupacao, documentoDb, ehConflitoDeTransacao, nomeTabela } from "./db";
+import { registroDeProcura } from "./demanda";
 import { ErroHttp } from "./erros";
 
 export type ItemTransacao = NonNullable<TransactWriteCommandInput["TransactItems"]>[number];
@@ -40,7 +41,7 @@ export function chaveAntiabuso(hashEmail: string): { PK: string; SK: string } {
 }
 
 /** GSI1 da reserva: lista por período de check-in, sem `Scan` (modelo de dados, seção 4). */
-function indiceReserva(reserva: Pick<Reserva, "checkin" | "reservaId">) {
+export function indiceReserva(reserva: Pick<Reserva, "checkin" | "reservaId">) {
   return { GSI1PK: "RESERVA", GSI1SK: `${reserva.checkin}#${reserva.reservaId}` };
 }
 
@@ -57,7 +58,7 @@ export type ResultadoCriacao = "OK" | "LIMITE_ATINGIDO" | "DATAS_INDISPONIVEIS" 
  * condição que impede a dupla reserva sob corrida. `expiraEm < :agora` compara strings
  * ISO no mesmo formato e fuso (`formatarInstanteIso`), então a ordem textual é a cronológica.
  *
- * Itens: 1 reserva + N noites + 1 contador. Com no máximo 60 noites são 62, dentro dos 100
+ * Itens: 1 reserva + N noites + 1 registro de procura + 1 contador. Com 60 noites são 63, dentro dos 100
  * que uma transação aceita.
  */
 export async function criarReservaPendente(
@@ -107,6 +108,19 @@ export async function criarReservaPendente(
       }),
     ),
     ...itensExtras,
+    // A promoção da fila não é procura nova: ela já foi contada quando a pessoa entrou na fila.
+    ...(reserva.origem === "SITE" || reserva.origem === "WHATSAPP"
+      ? [
+          registroDeProcura({
+            casaId: reserva.casaId,
+            checkin: reserva.checkin,
+            checkout: reserva.checkout,
+            tipo: "RESERVA",
+            origem: reserva.origem,
+            criadoEm: agoraIso,
+          }),
+        ]
+      : []),
     {
       Update: {
         TableName: nomeTabela(),

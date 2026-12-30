@@ -45,7 +45,7 @@ export interface PropsStackBackend extends cdk.StackProps {
 const DIRETORIO_DIST_BACKEND = path.resolve(process.cwd(), "../backend/dist/handlers");
 
 /** Itens que a API pública pode criar, alterar e apagar (modelo de dados: reserva, noites, fila, contador). */
-export const PREFIXOS_ESCRITOS_PELA_API_PUBLICA = ["RESERVA#*", "OCUPACAO#*", "ESPERA#*", "ANTIABUSO#*"];
+export const PREFIXOS_ESCRITOS_PELA_API_PUBLICA = ["RESERVA#*", "OCUPACAO#*", "ESPERA#*", "ANTIABUSO#*", "DEMANDA"];
 
 export class StackBackend extends cdk.Stack {
   public readonly apiPublica: lambda.Function;

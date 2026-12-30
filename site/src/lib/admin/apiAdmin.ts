@@ -12,6 +12,8 @@ import type { Casa, Foto, ResumoAdminDaCasa, StatusCasa } from "@recanto/shared"
 import type { CasaEntrada } from "@recanto/shared/casa-schema";
 
 import type { ConfigPrecos, Cotacao } from "@recanto/shared/precos";
+import type { CanalDeVenda } from "@recanto/shared/reserva-manual";
+import type { ReservaManualEntrada } from "@recanto/shared/reserva-manual-schema";
 
 import type { CorpoDeErro } from "../api";
 
@@ -210,7 +212,17 @@ export interface ReservaDoAdmin {
   valores: { totalCentavos: number; descontoCentavos: number };
   expiraEm?: string;
   motivoInterno?: string;
+  /** Só em reservas lançadas ou editadas pelo admin (UC-A11). */
+  canal?: CanalDeVenda;
+  cotacaoTabela?: { totalCentavos: number };
+  versao?: number;
   criadoEm: string;
+}
+
+export interface ResultadoDaGravacaoDeReserva {
+  reserva: ReservaDoAdmin;
+  /** Quantas pessoas da fila destas datas o admin precisa avisar. */
+  filaParaAvisar: number;
 }
 
 export interface EntradaDaFilaDoAdmin {
@@ -353,6 +365,19 @@ export class ClienteAdmin {
     const dados = await this.chamar<{ reservas?: unknown }>("GET", `/api/admin/reservas${consulta}`);
     if (!Array.isArray(dados.reservas)) throw new ErroAdmin("SERVIDOR");
     return dados.reservas as ReservaDoAdmin[];
+  }
+
+  async obterReserva(reservaId: string): Promise<ReservaDoAdmin> {
+    return this.chamar("GET", caminhoDaReserva(reservaId));
+  }
+
+  /** Reserva lançada pelo admin (UC-A11). Datas ocupadas voltam como `409` com `detalhes.conflitos`. */
+  async criarReserva(entrada: ReservaManualEntrada): Promise<ResultadoDaGravacaoDeReserva> {
+    return this.chamar("POST", "/api/admin/reservas", entrada);
+  }
+
+  async editarReserva(reservaId: string, entrada: ReservaManualEntrada & { versao: number }): Promise<ResultadoDaGravacaoDeReserva> {
+    return this.chamar("PUT", caminhoDaReserva(reservaId), entrada);
   }
 
   /** `descontoCentavos` opcional; o servidor recusa desconto maior que as diárias (E8). */

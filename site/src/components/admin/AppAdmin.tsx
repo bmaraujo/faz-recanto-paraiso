@@ -17,6 +17,7 @@ import { LayoutAdmin } from "./LayoutAdmin";
 import { LinkAdmin } from "./LinkAdmin";
 import { TelaDaFila } from "./TelaDaFila";
 import { TelaDeBloqueios } from "./TelaDeBloqueios";
+import { TelaDeReservaManual } from "./TelaDeReservaManual";
 import { TelaDeReservas } from "./TelaDeReservas";
 import { TelaDaCasa, TelaDeNovaCasa } from "./TelaDaCasa";
 import { TelaDeCasas } from "./TelaDeCasas";
@@ -172,6 +173,8 @@ function AppComConfig({ config }: { config: ConfigAdmin }) {
         {rota.nome === "bloqueios" && <TelaDeBloqueios />}
         {rota.nome === "reservas" && <TelaDeReservas />}
         {rota.nome === "fila" && <TelaDaFila />}
+        {rota.nome === "reserva-nova" && <TelaDeReservaManual />}
+        {rota.nome === "reserva" && <TelaDeReservaManual key={rota.reservaId} reservaId={rota.reservaId} />}
         {rota.nome === "casa-nova" && <TelaDeNovaCasa />}
         {/* A chave refaz a tela inteira ao trocar de casa: nenhum estado de uma vaza para a outra. */}
         {rota.nome === "casa" && <TelaDaCasa key={rota.casaId} casaId={rota.casaId} />}
