@@ -12,11 +12,14 @@ export type RotaDoAdmin =
   | { nome: "casa"; casaId: string }
   | { nome: "bloqueios" }
   | { nome: "reservas" }
+  | { nome: "reserva-nova" }
+  | { nome: "reserva"; reservaId: string }
   | { nome: "fila" }
   | { nome: "callback" }
   | { nome: "desconhecida" };
 
 const PREFIXO_DE_CASA = "/admin/casas/";
+const PREFIXO_DE_RESERVA = "/admin/reservas/";
 
 export function resolverRotaDoAdmin(caminho: string): RotaDoAdmin {
   const limpo = caminho.length > 1 ? caminho.replace(/\/$/, "") : caminho;
@@ -31,10 +34,17 @@ export function resolverRotaDoAdmin(caminho: string): RotaDoAdmin {
       return { nome: "bloqueios" };
     case "/admin/reservas":
       return { nome: "reservas" };
+    case "/admin/reservas/nova":
+      return { nome: "reserva-nova" };
     case "/admin/fila":
       return { nome: "fila" };
     case "/admin/callback":
       return { nome: "callback" };
+  }
+
+  if (limpo.startsWith(PREFIXO_DE_RESERVA)) {
+    const reservaId = limpo.slice(PREFIXO_DE_RESERVA.length);
+    if (ehUlid(reservaId)) return { nome: "reserva", reservaId };
   }
 
   if (limpo.startsWith(PREFIXO_DE_CASA)) {

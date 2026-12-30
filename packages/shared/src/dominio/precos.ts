@@ -121,6 +121,8 @@ export type LinhaDetalhamento =
     }
   | { tipo: "HOSPEDE_EXTRA"; quantidade: number; rotulo: string; valorCentavos: number }
   | { tipo: "DESCONTO"; rotulo: string; valorCentavos: number }
+  /** Reserva manual com valor negociado por fora (UC-A11): substitui todas as outras linhas. */
+  | { tipo: "VALOR_COMBINADO"; rotulo: string; valorCentavos: number }
   | { tipo: "TAXA_LIMPEZA"; rotulo: string; valorCentavos: number };
 
 export interface Cotacao {

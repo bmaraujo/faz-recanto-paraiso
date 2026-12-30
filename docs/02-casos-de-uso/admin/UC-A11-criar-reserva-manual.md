@@ -8,9 +8,9 @@
 | Fase | 1 |
 | Relacionados | [UC-P04](../publico/UC-P04-solicitar-reserva.md), [UC-A07](./UC-A07-confirmar-reserva.md), [05 — Concorrência](../../03-tecnico/05-concorrencia-e-idempotencia.md) |
 
-**Situação:** especificado, ainda não implementado. Antecipado da Fase 3 em 2026-12-30
-(pedido do proprietário), para o [dashboard](./UC-A18-dashboard.md) mostrar datas e valores das
-locações fechadas fora do site.
+**Situação:** implementado (v1.2.0). Antecipado da Fase 3 em 2026-12-30 (pedido do
+proprietário), para o [dashboard](./UC-A18-dashboard.md) mostrar datas e valores das locações
+fechadas fora do site.
 
 ### O que muda por ser da Fase 1
 
@@ -21,6 +21,28 @@ locações fechadas fora do site.
 | Conclusão automática após o check-out | Não há `cron-diario`: a situação é calculada pelas datas na leitura |
 | Criar, editar e mudar datas | Entram |
 | Registro de procura do [UC-A18](./UC-A18-dashboard.md) | A reserva manual também grava (`origem = MANUAL`), na mesma transação |
+
+### O que a V1 implementa de forma diferente do restante deste documento
+
+O texto abaixo é o desenho completo. Onde ele diverge desta lista, vale a lista.
+
+| Item | V1 |
+|---|---|
+| Calendário com ocupações no formulário | Dois campos de data. O conflito aparece no envio (`409`), noite a noite |
+| Conflito (E1) | Mostra data e tipo (reserva confirmada ou solicitada, bloqueio, plataforma externa), sem nome nem link |
+| Rascunho em `localStorage` | Não há. O digitado continua na tela se o envio falhar, mas se perde ao recarregar |
+| Criar como `SOLICITADA` (A8) | Não há. Nasce `CONFIRMADA` ou `CONCLUIDA` |
+| Vinda de solicitação expirada (A4) | Não há preenchimento automático |
+| Link de acompanhamento e `whatsappLink` na resposta | Não há. O hash do token é guardado, mas o token não é entregue |
+| Mudança de datas grande demais | Se não couber numa transação de 100 itens: `422 MUDANCA_GRANDE_DEMAIS` (cancelar e criar outra) |
+| Valor combinado | Linha única `VALOR_COMBINADO`; a tabela fica em `cotacaoTabela` |
+| Regras de preço na reserva manual | Ignora antecedência, janela máxima e mínimo de noites; mantém capacidade e 60 noites |
+| Reserva `CONCLUIDA` | Pode ser editada, não cancelada |
+| Editar reserva vinda do site | Permitido se `CONFIRMADA` ou `CONCLUIDA`. O valor atual é mantido como combinado, e o desconto deixa de aparecer separado |
+| Passagem para `CONCLUIDA` depois | Sem `cron-diario`: a situação só é calculada ao criar ou editar |
+
+Resposta: `201` (criar) ou `200` (editar) com `{ "reserva": {...}, "filaParaAvisar": 0 }`.
+Editar exige `versao`; a reserva vinda do site, nunca editada, conta como `0`.
 
 ## Objetivo de negócio
 

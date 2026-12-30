@@ -115,7 +115,7 @@ function canalDe(refIdExterno: string): string {
   return refIdExterno.split(":", 1)[0] as string;
 }
 
-function paraConflito(ocupacao: OcupacaoDetalhada): ConflitoBloqueio {
+export function paraConflito(ocupacao: OcupacaoDetalhada): ConflitoBloqueio {
   switch (ocupacao.tipo) {
     case "RESERVA":
       return {

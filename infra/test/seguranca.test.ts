@@ -69,7 +69,7 @@ describe.each(["dev", "prod"] as const)("stage %s", (stage) => {
     });
   });
 
-  it("api-publica lê com Get/BatchGet/Query e escreve só em RESERVA#, OCUPACAO#, ESPERA# e ANTIABUSO#; nunca Scan", () => {
+  it("api-publica lê com Get/BatchGet/Query e escreve só em RESERVA#, OCUPACAO#, ESPERA#, ANTIABUSO# e DEMANDA; nunca Scan", () => {
     const politicas = Template.fromStack(backend).findResources("AWS::IAM::Policy");
     const [, politica] = Object.entries(politicas).find(([id]) =>
       id.startsWith("ApiPublicaServiceRoleDefaultPolicy"),
@@ -95,7 +95,7 @@ describe.each(["dev", "prod"] as const)("stage %s", (stage) => {
       "dynamodb:UpdateItem",
     ]);
     expect(escrita[0]?.Condition).toEqual({
-      "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["RESERVA#*", "OCUPACAO#*", "ESPERA#*", "ANTIABUSO#*"] },
+      "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["RESERVA#*", "OCUPACAO#*", "ESPERA#*", "ANTIABUSO#*", "DEMANDA"] },
     });
 
     const tudo = JSON.stringify(politica);

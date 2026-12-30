@@ -72,6 +72,9 @@ Cada informação que pede ação tem um **link direto** para resolvê-la.
 
 ## Registro de procura
 
+> **A gravação já está implementada** (entregue com o UC-A11), inclusive a permissão em
+> `DEMANDA`. Falta a tela que lê estes dados.
+
 Pedidos recusados, expirados e cancelados são apagados pelo `ttl` 90 dias depois. Sem um
 registro separado, o histórico de procura se perde. Por isso cada pedido, reserva manual e
 entrada na fila grava também um item **anônimo e sem `ttl`**

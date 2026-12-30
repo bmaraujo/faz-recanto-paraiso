@@ -112,7 +112,7 @@ function Cartao({
         {reserva.hospedes === 1 ? "hóspede" : "hóspedes"} · <strong>{formatarMoeda(reserva.valores.totalCentavos)}</strong>
       </p>
       <p>
-        {reserva.hospede.nome} · {reserva.hospede.telefone}
+        {reserva.hospede.nome} · {reserva.hospede.telefone || reserva.hospede.email}
         {linkDoHospede !== undefined && (
           <>
             {" "}
@@ -123,7 +123,12 @@ function Cartao({
         )}
       </p>
       {prazo !== undefined && reserva.status === "SOLICITADA" && <p class="campo__ajuda">Prazo: {prazo}.</p>}
-      {reserva.motivoInterno !== undefined && <p class="campo__ajuda">Motivo registrado: {reserva.motivoInterno}</p>}
+      {reserva.motivoInterno !== undefined && <p class="campo__ajuda">
+          {reserva.canal !== undefined && (reserva.status === "CONFIRMADA" || reserva.status === "CONCLUIDA")
+            ? "Observação"
+            : "Motivo registrado"}
+          : {reserva.motivoInterno}
+        </p>}
       {reserva.status === "SOLICITADA" && quemEspera.length > 0 && (
         <p class="mensagem" role="status">
           {quemEspera.length} {quemEspera.length === 1 ? "pessoa aguarda" : "pessoas aguardam"} na fila por estas datas.
@@ -199,6 +204,12 @@ function Cartao({
             <button type="button" class="botao botao--contorno botao--pequeno" disabled={ocupado} onClick={fechar}>Voltar</button>
           </div>
         </div>
+      )}
+
+      {acao === undefined && (reserva.status === "CONFIRMADA" || reserva.status === "CONCLUIDA") && (
+        <p>
+          <LinkAdmin para={`/admin/reservas/${reserva.reservaId}`}>Editar reserva</LinkAdmin>
+        </p>
       )}
 
       <div aria-live="polite">
@@ -291,6 +302,7 @@ export function TelaDeReservas() {
     <section aria-labelledby="titulo-reservas">
       <div class="admin-titulo">
         <h1 id="titulo-reservas">Reservas</h1>
+        <LinkAdmin para="/admin/reservas/nova">Nova reserva</LinkAdmin>
       </div>
       <p class="campo__ajuda">
         Pedidos feitos pelo site e pelo WhatsApp. Eles seguram as datas até o prazo; confirme para bloquear de vez.

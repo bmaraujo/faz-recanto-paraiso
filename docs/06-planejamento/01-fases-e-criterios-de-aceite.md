@@ -83,6 +83,10 @@ A reserva ainda é por WhatsApp.
 - `/localizacao`, `/regras`, `/cancelamento`, `/faq`, `/privacidade`, `/termos`, `/404`
 - SEO completo: metatags, OG, `sitemap.xml`, `robots.txt`, JSON-LD
 
+**Versão 1.2.0** (definida em 2026-12-30): UC-A11 (reserva manual), UC-A13 (configuração geral,
+com as páginas de privacidade e termos) e UC-A18 (dashboard), nesta ordem. E-mails ficam para a
+versão seguinte.
+
 **Pipeline**
 - ~~`publicar-conteudo` + workflow de publicação no GitHub Actions~~ (não será construído, [ADR-012](../adr/ADR-012-site-consome-api-viva.md))
 

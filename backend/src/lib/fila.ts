@@ -3,7 +3,7 @@
  * `GSI1PK = ESPERA#<casaId>` e `GSI1SK = <criadoEm>#<id>`: a ordem de chegada vem do índice.
  * Nunca cria `OCUPACAO#`: estar na fila não segura noite nenhuma.
  */
-import { GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { calcularCotacao, ehErroCotacao, formatarInstanteIso, hojeEmSaoPaulo, montarUrlWhatsApp, mensagemDeCasa } from "@recanto/shared";
 
 import {
@@ -14,6 +14,7 @@ import {
 } from "../domain/reservas";
 import { periodosSeSobrepoem, type EntradaDaFila, type StatusFila } from "../domain/fila";
 import { consultarOcupacoes, documentoDb, nomeTabela, obterConfigGeral, obterConfigPrecos } from "./db";
+import { registroDeProcura } from "./demanda";
 import { chaveAntiabuso, criarReservaPendente, type ItemTransacao } from "./reservas";
 import { hashDoEmail } from "./token";
 
@@ -89,15 +90,29 @@ export async function entrarNaFila(entrada: EntradaDaFila, maxPorEmail: number, 
   }
 
   await documentoDb.send(
-    new PutCommand({
-      TableName: nomeTabela(),
-      Item: {
-        ...chaveEspera(entrada.esperaId),
-        ...indiceEspera(entrada),
-        ...entrada,
-        ttl: ttlEmSegundos(new Date(entrada.expiraEm), DIAS_DE_RETENCAO),
-      },
-      ConditionExpression: "attribute_not_exists(PK)",
+    new TransactWriteCommand({
+      TransactItems: [
+        {
+          Put: {
+            TableName: nomeTabela(),
+            Item: {
+              ...chaveEspera(entrada.esperaId),
+              ...indiceEspera(entrada),
+              ...entrada,
+              ttl: ttlEmSegundos(new Date(entrada.expiraEm), DIAS_DE_RETENCAO),
+            },
+            ConditionExpression: "attribute_not_exists(PK)",
+          },
+        },
+        registroDeProcura({
+          casaId: entrada.casaId,
+          checkin: entrada.checkin,
+          checkout: entrada.checkout,
+          tipo: "FILA",
+          origem: "SITE",
+          criadoEm: entrada.criadoEm,
+        }),
+      ],
     }),
   );
   return "OK";

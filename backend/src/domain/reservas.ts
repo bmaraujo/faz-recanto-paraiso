@@ -6,7 +6,7 @@
  * validada AQUI e de novo no banco, com escrita condicional ao estado esperado: nunca só
  * na interface.
  */
-import type { Cotacao, DataISO } from "@recanto/shared";
+import type { CanalDeVenda, Cotacao, DataISO } from "@recanto/shared";
 
 export const ESTADOS_RESERVA = [
   "SOLICITADA",
@@ -90,6 +90,12 @@ export interface Reserva {
   canceladaEm?: string;
   canceladoPor?: string;
   motivoInterno?: string;
+  /** Só em reservas lançadas ou editadas pelo admin (UC-A11). */
+  canal?: CanalDeVenda;
+  /** O preço de tabela na época, para comparar com o combinado. */
+  cotacaoTabela?: Cotacao;
+  /** Incrementa a cada edição: evita gravar por cima de outra alteração. */
+  versao?: number;
   criadoEm: string;
   atualizadoEm: string;
 }

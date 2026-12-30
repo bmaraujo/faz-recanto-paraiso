@@ -52,7 +52,7 @@ const MAX_DIAS_DE_PRAZO = 30;
 const naoEncontrada = () => respostaErro(404, "NAO_ENCONTRADO", "Reserva não encontrada.");
 
 /** O que o admin vê: tudo, menos o que é só do servidor (chaves, índices e o hash do token). */
-function projetarParaAdmin(reserva: Reserva) {
+export function projetarParaAdmin(reserva: Reserva) {
   const { tokenAcessoHash: _hash, ...resto } = reserva as Reserva & Record<string, unknown>;
   const { PK: _pk, SK: _sk, GSI1PK: _g1, GSI1SK: _g2, ttl: _ttl, ...visivel } = resto;
   return visivel;

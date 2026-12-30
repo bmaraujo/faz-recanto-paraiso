@@ -201,6 +201,30 @@ a quem reenviar), e o bloco de cancelamento calculado:
 }
 ```
 
+### `POST /api/admin/reservas` e `PUT /api/admin/reservas/{reservaId}`
+
+Reserva manual ([UC-A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md), **implementado**).
+
+```json
+{
+  "casaId": "01HQ...", "checkin": "2026-12-20", "checkout": "2026-12-23", "hospedes": 6,
+  "hospede": { "nome": "João Souza", "telefone": "(11) 98888-8888", "email": "" },
+  "canal": "WHATSAPP",
+  "totalCentavosCombinado": 200000,
+  "observacaoInterna": ""
+}
+```
+
+O `PUT` recebe o mesmo corpo mais `versao`. Resposta `201`/`200`:
+`{ "reserva": {...}, "filaParaAvisar": 0 }`.
+
+| Código | HTTP |
+|---|---|
+| `ENTRADA_INVALIDA` (`detalhes.campos`) | 400 |
+| `NAO_ENCONTRADO` | 404 |
+| `DATAS_INDISPONIVEIS` (`detalhes.conflitos`), `CONFLITO_VERSAO`, `CONFLITO_TRANSACAO`, `TRANSICAO_INVALIDA` | 409 |
+| `CONTATO_OBRIGATORIO`, `EMAIL_INDISPONIVEL`, `CAPACIDADE_EXCEDIDA`, `MAXIMO_NOITES`, `CASA_IMUTAVEL`, `MUDANCA_GRANDE_DEMAIS` | 422 |
+
 ### `POST /api/admin/reservas/{reservaId}/confirmar`
 
 ```json
