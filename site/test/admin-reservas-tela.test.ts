@@ -163,8 +163,9 @@ describe("reservas", () => {
     expect(texto()).toContain("1 pessoa estava na fila destas datas e precisa ser avisada pelo WhatsApp");
     expect([...raiz.querySelectorAll("a")].some((a) => a.textContent === "Ver a fila e avisar")).toBe(true);
     expect(texto()).toContain("O envio de e-mails ainda não está ativo");
-    // Recarregou: a reserva saiu de Pendentes.
-    expect(texto()).toContain("Pendentes (0)");
+    // Recarregou: a reserva saiu de Pendentes. A recarga termina depois do aviso de sucesso,
+    // então é preciso esperar por ela (numa máquina lenta, como a do CI, ela ainda não chegou).
+    await esperar(() => texto().includes("Pendentes (0)"), () => texto());
   });
 
   it("desconto que não é dinheiro: não vai ao servidor e explica", async () => {
