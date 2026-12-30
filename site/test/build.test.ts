@@ -54,6 +54,12 @@ describe("build de produção", () => {
     for (const arquivo of arquivos) expect(existsSync(join(saida, arquivo)), arquivo).toBe(true);
   });
 
+  it("mantém o espaço entre elementos inline escritos em linhas separadas", () => {
+    // Sem `compressHTML: true`, os dois links do hero saem colados.
+    const html = readFileSync(join(saida, "index.html"), "utf8");
+    expect(html).toMatch(/>Ver as casas<\/a>\s+<a /);
+  });
+
   it("não chama serviços de terceiros", () => {
     const html = readFileSync(join(saida, "index.html"), "utf8");
     expect(html).not.toMatch(/(src|href)="https?:\/\//);
