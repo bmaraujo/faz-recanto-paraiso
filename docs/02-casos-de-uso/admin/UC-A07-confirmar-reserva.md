@@ -25,7 +25,7 @@ A confirmação faz três coisas de uma vez:
 
 ## Fluxo principal
 
-1. O admin vê a solicitação no painel ([UC-A06](./UC-A06-ver-agenda.md)).
+1. O admin vê a solicitação no dashboard ([UC-A18](./UC-A18-dashboard.md)).
 2. Conversa com o hóspede pelo WhatsApp e combina valor e pagamento.
 3. Clica em **"Confirmar"**.
 4. A tela mostra um resumo e campos opcionais:

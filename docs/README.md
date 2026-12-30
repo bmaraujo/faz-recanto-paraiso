@@ -86,6 +86,7 @@
 | [UC-A14](./02-casos-de-uso/admin/UC-A14-publicar-site.md) | Publicar o conteúdo no site |
 | [UC-A15](./02-casos-de-uso/admin/UC-A15-relatorio-ocupacao.md) | Consultar relatório de ocupação |
 | [UC-A16](./02-casos-de-uso/admin/UC-A16-sincronizar-ical.md) | Sincronizar calendários externos |
+| [UC-A18](./02-casos-de-uso/admin/UC-A18-dashboard.md) | Dashboard do administrador |
 
 ## 03 — Técnico
 

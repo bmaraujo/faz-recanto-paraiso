@@ -65,18 +65,19 @@ A numeração é **estável**: um UC removido não tem seu número reaproveitado
 | [UC-A03](./admin/UC-A03-gerenciar-fotos.md) | Gerenciar fotos de uma casa | 1 |
 | [UC-A04](./admin/UC-A04-gerenciar-precos.md) | Configurar preços de uma casa | 1 |
 | [UC-A05](./admin/UC-A05-gerenciar-bloqueios.md) | Bloquear e liberar períodos | 1 |
-| [UC-A06](./admin/UC-A06-ver-agenda.md) | Ver a agenda consolidada e o painel | 2 |
+| [UC-A06](./admin/UC-A06-ver-agenda.md) | Ver a agenda consolidada e as reservas | 2 |
 | [UC-A07](./admin/UC-A07-confirmar-reserva.md) | Confirmar uma reserva | 2 |
 | [UC-A08](./admin/UC-A08-recusar-ou-cancelar-reserva.md) | Recusar ou cancelar uma reserva | 2 |
 | [UC-A09](./admin/UC-A09-estender-prazo.md) | Estender o prazo de uma solicitação | 2 |
 | [UC-A10](./admin/UC-A10-registrar-pagamento.md) | Registrar pagamento recebido fora do site | 3 |
-| [UC-A11](./admin/UC-A11-criar-reserva-manual.md) | Criar reserva manual | 3 |
+| [UC-A11](./admin/UC-A11-criar-reserva-manual.md) | Criar reserva manual | 1 |
 | [UC-A12](./admin/UC-A12-editar-templates-email.md) | Editar os textos dos e-mails | 3 |
 | [UC-A13](./admin/UC-A13-configuracao-geral.md) | Ajustar a configuração geral | 2 |
 | [UC-A14](./admin/UC-A14-publicar-site.md) | Publicar o conteúdo no site | 1 |
 | [UC-A15](./admin/UC-A15-relatorio-ocupacao.md) | Consultar relatório de ocupação | 3 |
 | [UC-A16](./admin/UC-A16-sincronizar-ical.md) | Sincronizar calendários externos | 4 |
 | [UC-A17](./admin/UC-A17-gerenciar-fila-de-espera.md) | Acompanhar a fila de espera | 2 |
+| [UC-A18](./admin/UC-A18-dashboard.md) | Dashboard do administrador | 1 |
 
 ## Casos de uso do sistema (sem ator humano)
 

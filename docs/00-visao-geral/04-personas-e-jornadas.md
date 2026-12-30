@@ -84,7 +84,7 @@ admin negocia e cria a reserva manual no backoffice  ─ UC-A11
 abre /admin  ►  login Cognito                        ─ UC-A01
    ▼
 painel inicial
-   ├─ solicitações pendentes, com prazo restante      ─ UC-A06
+   ├─ solicitações pendentes, com prazo restante      ─ UC-A18
    ├─ próximos check-ins
    └─ alertas (conflito de iCal, falha de sync)
    ▼

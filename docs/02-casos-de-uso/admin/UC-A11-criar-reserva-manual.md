@@ -5,8 +5,22 @@
 | Ator | Administrador |
 | Pré-condições | Autenticado; casa existente; datas disponíveis |
 | Gatilho | O admin fecha uma reserva por WhatsApp/telefone e a registra em `/admin/reservas/nova` |
-| Fase | 3 |
+| Fase | 1 |
 | Relacionados | [UC-P04](../publico/UC-P04-solicitar-reserva.md), [UC-A07](./UC-A07-confirmar-reserva.md), [05 — Concorrência](../../03-tecnico/05-concorrencia-e-idempotencia.md) |
+
+**Situação:** especificado, ainda não implementado. Antecipado da Fase 3 em 2026-12-30
+(pedido do proprietário), para o [dashboard](./UC-A18-dashboard.md) mostrar datas e valores das
+locações fechadas fora do site.
+
+### O que muda por ser da Fase 1
+
+| Item | Na Fase 1 |
+|---|---|
+| E-mail de confirmação (passos 7 e 10, RN13, E9, E10) | **Fica de fora**: o SES não existe ainda. A tela não oferece a opção e `enviarEmail: true` é recusado |
+| Atalho para registrar pagamento (A6, `proximosPassos`) | Fica de fora até o [UC-A10](./UC-A10-registrar-pagamento.md) (Fase 3) |
+| Conclusão automática após o check-out | Não há `cron-diario`: a situação é calculada pelas datas na leitura |
+| Criar, editar e mudar datas | Entram |
+| Registro de procura do [UC-A18](./UC-A18-dashboard.md) | A reserva manual também grava (`origem = MANUAL`), na mesma transação |
 
 ## Objetivo de negócio
 

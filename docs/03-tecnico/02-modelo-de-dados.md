@@ -33,6 +33,7 @@ Tabela: `recanto-paraiso-<stage>` (`dev` / `prod`).
 | Entrada na fila de espera | `ESPERA#<esperaId>` | `META` | `ESPERA#<casaId>` | `<criadoEm>#<esperaId>` |
 | Sincronização iCal | `ICAL#<casaId>#<canal>` | `META` | — | — |
 | Publicação | `PUBLICACAO` | `ATUAL` | — | — |
+| Registro de procura | `DEMANDA` | `<checkin>#<ulid>` | — | — |
 
 Os identificadores (`casaId`, `reservaId`, `bloqueioId`) são **ULID** — ordenáveis por
 tempo de criação e seguros para gerar em paralelo.
@@ -407,6 +408,28 @@ GSI1PK = ESPERA#<casaId>        GSI1SK = <criadoEm>#<esperaId>     (ordem de che
 
 ---
 
+## 12. Registro de procura
+
+**Especificado, ainda não implementado** ([UC-A18](../02-casos-de-uso/admin/UC-A18-dashboard.md)).
+
+```
+PK = DEMANDA                    SK = <checkin>#<ulid>     (ulid próprio, sem relação com a reserva)
+```
+
+| Atributo | Tipo | Observações |
+|---|---|---|
+| `casaId` | string | |
+| `checkin`, `checkout` | string | `[checkin, checkout)` |
+| `tipo` | `RESERVA \| FILA` | |
+| `origem` | `SITE \| WHATSAPP \| MANUAL` | |
+| `criadoEm` | ISO datetime | |
+
+Gravado na mesma transação do pedido, da reserva manual ou da entrada na fila. **Sem `ttl` e sem dado pessoal**:
+é o que mantém o histórico depois que o pedido expira. Leitura por `Query PK=DEMANDA`, com
+intervalo no `SK`.
+
+---
+
 ## Padrões de acesso (resumo)
 
 | # | Necessidade | Operação | Custo |
@@ -425,6 +448,7 @@ GSI1PK = ESPERA#<casaId>        GSI1SK = <criadoEm>#<esperaId>     (ordem de che
 | 12 | Relatório do mês | consulta #7 + #4 por casa | poucas queries |
 | 13 | Fila de uma casa, em ordem de chegada | `Query GSI1 PK=ESPERA#<casaId>` (+ filtro por status) | 1 query |
 | 14 | Entrada por id | `GetItem ESPERA#<id>` | 1 get |
+| 15 | Procura histórica (UC-A18) | `Query PK=DEMANDA, SK BETWEEN` | 1 query |
 
 **Nenhum padrão de acesso exige `Scan`.** Se um requisito novo parecer exigir Scan,
 é sinal de que falta um item de índice — pare e reveja o modelo.

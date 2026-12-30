@@ -54,7 +54,7 @@ Iguais às da [API pública](./03-api-publica.md), mais:
 | Método | Rota | UC |
 |---|---|---|
 | GET | `/api/admin/agenda?de=&ate=&casaId=` | [A06](../02-casos-de-uso/admin/UC-A06-ver-agenda.md) |
-| GET | `/api/admin/painel` | A06 |
+| GET | `/api/admin/painel` | [A18](../02-casos-de-uso/admin/UC-A18-dashboard.md) |
 | GET | `/api/admin/reservas?de=&ate=&status=&casaId=&q=` | A06 |
 | GET | `/api/admin/reservas/{reservaId}` | A06 |
 | POST | `/api/admin/reservas` | [A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md) |
@@ -109,40 +109,40 @@ UC consome.
 
 ### `GET /api/admin/painel`
 
-Tudo que a tela inicial precisa, em **uma** requisição — evita cinco chamadas e cinco
-estados de carregamento.
+Dashboard do [UC-A18](../02-casos-de-uso/admin/UC-A18-dashboard.md), em **uma** requisição.
+**Ainda não implementado.** Cada bloco é `{ "dados": ..., "erro": null }`; um que falha
+volta com `dados: null` sem derrubar os outros. Datas, prazos e contagens são calculados no
+servidor, em `America/Sao_Paulo`.
 
 ```json
 {
-  "solicitacoesPendentes": [
-    {
-      "reservaId": "01HQ...", "casaNome": "Casa do Lago",
-      "hospedeNome": "Maria Silva", "telefone": "+5511999999999",
-      "checkin": "2026-11-20", "checkout": "2026-11-23",
-      "hospedes": 7, "totalCentavos": 220000,
-      "prazoLimite": "2026-10-13T18:04:00-03:00",
-      "horasRestantes": 41,
-      "criadoEm": "2026-10-11T18:04:00-03:00"
-    }
-  ],
-  "proximosCheckins": [
-    { "reservaId": "01HQ...", "casaNome": "Casa do Lago", "checkin": "2026-10-18",
-      "hospedeNome": "João", "diasRestantes": 7, "pagamentoSituacao": "PARCIAL" }
-  ],
-  "alertas": [
-    { "tipo": "CONFLITO_ICAL", "severidade": "ALTA", "mensagem": "...", "em": "...", "casaId": "..." }
-  ],
-  "ocupacaoMesAtual": [
-    { "casaId": "01HQ...", "casaNome": "Casa do Lago",
-      "noitesOcupadas": 12, "noitesDoMes": 31, "taxaOcupacao": 0.387 }
-  ],
-  "publicacaoPendente": true
+  "avisos": { "erro": null, "dados": [
+    { "nome": "Carnaval", "origem": "FERIADO", "inicio": "2027-02-06", "fim": "2027-02-10", "diasAte": 38,
+      "noitesLivresPorCasa": [{ "casaId": "01HQ...", "casaNome": "Casa do Lago", "noites": 4 }] } ] },
+  "pendencias": { "erro": null, "dados": {
+    "reservas": [
+      { "reservaId": "01HQ...", "casaId": "01HQ...", "casaNome": "Casa do Lago", "hospedeNome": "Maria Silva",
+        "telefone": "+5511999999999", "checkin": "2027-01-20", "checkout": "2027-01-23", "hospedes": 7,
+        "totalCentavos": 220000, "expiraEm": "2027-01-02T18:04:00-03:00", "horasRestantes": 41 } ],
+    "filaParaAvisar": [{ "casaId": "01HQ...", "casaNome": "Casa do Lago", "quantidade": 1 }],
+    "casasIncompletas": [{ "casaId": "01HQ...", "casaNome": "Chalé", "falta": ["FOTO", "PRECO"] }] } },
+  "casasHoje": { "erro": null, "dados": [
+    { "casaId": "01HQ...", "casaNome": "Casa do Lago", "situacao": "ALUGADA", "ate": "2027-01-03",
+      "proximaLocacao": "2027-01-20", "pendentes": 1, "naFila": 2 } ] },
+  "proximasLocacoes": { "erro": null, "dados": [
+    { "reservaId": "01HQ...", "casaNome": "Casa do Lago", "checkin": "2027-01-20", "checkout": "2027-01-23",
+      "noites": 3, "hospedeNome": "João", "totalCentavos": 220000 } ] },
+  "mesAtual": { "erro": null, "dados": {
+    "valorCombinadoCentavos": 880000,
+    "porCasa": [{ "casaId": "01HQ...", "casaNome": "Casa do Lago", "noitesOcupadas": 12, "noitesDoMes": 31 }] } },
+  "procura": { "erro": null, "dados": {
+    "coletadaDesde": "2027-01-10",
+    "porMes": [{ "mes": "2027-02", "casaId": "01HQ...", "noites": 14 }],
+    "datasMaisPedidas": [{ "data": "2027-02-07", "pedidos": 5 }] } }
 }
 ```
 
-`horasRestantes` e `diasRestantes` são calculados no **servidor**, em
-`America/Sao_Paulo`. O navegador do admin pode estar em outro fuso — nunca deixe esse
-cálculo no cliente.
+`situacao`: `ALUGADA`, `AGUARDANDO_CONFIRMACAO`, `BLOQUEADA` ou `LIVRE`.
 
 ### `GET /api/admin/agenda`
 

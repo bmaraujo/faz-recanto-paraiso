@@ -133,7 +133,7 @@ SPA em Preact, carregada por um `index.html` em `/admin/`, com roteamento client
 
 | Tela | Rota | UC |
 |---|---|---|
-| Painel | `/admin` | [A06](../02-casos-de-uso/admin/UC-A06-ver-agenda.md) |
+| Dashboard (**especificado**; hoje `/admin` leva à lista de casas) | `/admin` | [A18](../02-casos-de-uso/admin/UC-A18-dashboard.md) |
 | Agenda (calendário) | `/admin/agenda` | A06 |
 | Reservas (lista, **implementada**: abas, confirmar, recusar, cancelar, estender prazo; sem rota de detalhe na V1) | `/admin/reservas` | A07, A08, A09 |
 | Reserva (detalhe) | `/admin/reservas/:id` | A07, A08, A09, A10 |
