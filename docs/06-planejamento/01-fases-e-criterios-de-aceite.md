@@ -71,6 +71,8 @@ A reserva ainda é por WhatsApp.
 - [UC-A03](../02-casos-de-uso/admin/UC-A03-gerenciar-fotos.md) — fotos
 - [UC-A04](../02-casos-de-uso/admin/UC-A04-gerenciar-precos.md) — preços
 - [UC-A05](../02-casos-de-uso/admin/UC-A05-gerenciar-bloqueios.md) — bloqueios
+- [UC-A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md) — reserva manual (sem e-mail nesta fase)
+- [UC-A18](../02-casos-de-uso/admin/UC-A18-dashboard.md) — dashboard do administrador (pendências, situação das casas, procura por data)
 - ~~[UC-A14](../02-casos-de-uso/admin/UC-A14-publicar-site.md) — publicação~~ (em revisão, [ADR-012](../adr/ADR-012-site-consome-api-viva.md))
 
 **Site**
@@ -92,6 +94,10 @@ A reserva ainda é por WhatsApp.
 - [ ] Cobertura de `domain/` ≥ 95%
 - [ ] 3 casas cadastradas com fotos reais e publicadas
 - [ ] O calendário mostra os bloqueios criados no backoffice
+- [ ] Reserva manual nasce `CONFIRMADA` com ocupações firmes
+- [ ] Mudança de datas de reserva existente é atômica
+- [ ] `/admin` abre o dashboard, com links para resolver cada pendência
+- [ ] Pedidos e entradas na fila alimentam o registro de procura, sem dado pessoal
 - [ ] O simulador calcula corretamente fim de semana, temporada e feriado
 - [ ] **Lighthouse mobile ≥ 90** nas quatro categorias em `/`, `/casas`, `/casas/<slug>`
 - [ ] Foto de 8 MB vira WebP de ~200 KB
@@ -118,7 +124,7 @@ caderno.
 - `domain/reservas.ts` — máquina de estados, com testes
 - `POST /api/solicitacoes` com a **transação** de ocupação
 - `GET /api/solicitacoes/{id}?t=`, `POST .../cancelar?t=`
-- Rotas de admin: painel, agenda, reservas, confirmar, recusar, cancelar, estender prazo
+- Rotas de admin: agenda, reservas, confirmar, recusar, cancelar, estender prazo
 - `cron-diario` com expiração e conclusão
 - Pedido pelo WhatsApp (`canal: WHATSAPP`) e **fila de espera**: `POST /api/fila`, promoção ao liberar noites, encerramento ao confirmar ([ADR-014](../adr/ADR-014-pedido-pelo-whatsapp-e-fila-de-espera.md))
 - `GET /api/casas/{id}/disponibilidade` passa a devolver `noitesReservadas` (pendentes) separado de `noitesOcupadas`
@@ -133,7 +139,7 @@ caderno.
 - Calendário com três estados (livre, reservado, ocupado)
 
 **Backoffice**
-- [UC-A06](../02-casos-de-uso/admin/UC-A06-ver-agenda.md) — painel e agenda
+- [UC-A06](../02-casos-de-uso/admin/UC-A06-ver-agenda.md) — agenda e lista de reservas
 - [UC-A07](../02-casos-de-uso/admin/UC-A07-confirmar-reserva.md) — confirmar
 - [UC-A08](../02-casos-de-uso/admin/UC-A08-recusar-ou-cancelar-reserva.md) — recusar/cancelar
 - [UC-A09](../02-casos-de-uso/admin/UC-A09-estender-prazo.md) — estender prazo
@@ -197,7 +203,6 @@ caderno.
 ### Entregas
 - [UC-A12](../02-casos-de-uso/admin/UC-A12-editar-templates-email.md) — **templates de e-mail editáveis**
 - [UC-A10](../02-casos-de-uso/admin/UC-A10-registrar-pagamento.md) — registro de pagamento
-- [UC-A11](../02-casos-de-uso/admin/UC-A11-criar-reserva-manual.md) — reserva manual
 - [UC-A15](../02-casos-de-uso/admin/UC-A15-relatorio-ocupacao.md) — relatório
 - `cron-diario` completo: `PRE_CHECKIN`, `POS_ESTADIA`, `PRAZO_EXPIRANDO_ADMIN`,
   reenvio de e-mails falhos, limpeza de publicação travada
@@ -216,9 +221,7 @@ caderno.
 - [ ] Nenhuma allowlist contém `motivoInterno`
 - [ ] `PRE_CHECKIN` enviado uma única vez, em D−3
 - [ ] Duas execuções do cron no mesmo dia não duplicam e-mail
-- [ ] Reserva manual nasce `CONFIRMADA` com ocupações firmes
 - [ ] Reserva sem e-mail funciona e não quebra o cron
-- [ ] Mudança de datas de reserva existente é atômica
 - [ ] CPF ou cartão nos campos de pagamento → `400`
 - [ ] `pagamento` ausente de toda resposta pública
 - [ ] Nenhum valor financeiro em log
